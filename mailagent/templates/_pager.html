@@ -1,0 +1,8 @@
+{# Needs page_no, pages; optional total/first/shown for the "x–y of z" label. #}
+{% if pages > 1 %}
+<nav class="pager row" aria-label="Pages">
+  {% if page_no > 1 %}<a class="btn small" href="{{ url_with(page=page_no - 1) }}">← Newer</a>{% endif %}
+  <span class="muted small">Page {{ page_no }} of {{ pages }}</span>
+  {% if page_no < pages %}<a class="btn small" href="{{ url_with(page=page_no + 1) }}">Older →</a>{% endif %}
+</nav>
+{% endif %}

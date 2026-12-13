@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% macro secret(name, label, hint='') %}
+  <label class="field" for="{{ name }}">{{ label }}
+    <span class="hint">· {{ 'saved in Keychain, leave blank to keep' if secret_set[name] else 'not set yet' }}</span></label>
+  <input type="password" id="{{ name }}" name="{{ name }}" autocomplete="off" placeholder="{{ '••••••••••••' if secret_set[name] else '' }}">
+  {% if hint %}<div class="hint" style="margin-top:6px">{{ hint }}</div>{% endif %}
+{% endmacro %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Setup</h1><p class="sub">Slack, AI model and alerts. Mailboxes are on the <a href="/accounts">Accounts</a> page. Nothing is saved until the last step.</p></div>
+</div>
+
+<form method="post" action="/setup" class="glass panel" data-wizard id="setup">
+  <ol class="stepper">
+    {% for label in ["Slack", "AI model", "Alerts", "About you", "Review"] %}<li><button type="button">{{ label }}</button></li>{% endfor %}
+  </ol>
+
+  <!-- 3. slack -->
+  <section class="step">
+    <h2 tabindex="-1">Where should alerts go in Slack?</h2>
+    <p class="sub">Create an incoming webhook for the channel you want (a private channel just for you works well).</p>
+    <div class="callout">
+      1. Open <a href="https://api.slack.com/apps" target="_blank" rel="noopener">api.slack.com/apps</a> → <b>Create New App</b> → From scratch.<br>
+      2. <b>Incoming Webhooks</b> → turn on → <b>Add New Webhook</b> → pick the channel.<br>
+      3. Copy the URL that starts with <code>https://hooks.slack.com/</code> and paste it here.</div>
+    {{ secret('slack_webhook', 'Webhook URL') }}
+    <div class="row" style="margin-top:16px"><button type="button" class="btn" data-test="/api/test-slack" data-out="#slack-out">Send a test message</button>
+      <button type="button" class="btn" data-test="/api/slack-preview" data-out="#slack-out">Preview digest &amp; alert in Slack</button></div>
+    <div class="result" id="slack-out" role="status"></div>
+  </section>
+
+  <!-- 4. model -->
+  <section class="step" hidden>
+    <h2 tabindex="-1">Which AI reads your email?</h2>
+    <p class="sub">You can switch any time. Rules can keep chosen senders on the local model even when you pick a cloud model.</p>
+    <div class="choices" role="radiogroup" aria-label="AI provider">
+      <label class="choice"><input type="radio" name="provider" value="ollama" {{ 'checked' if provider == 'ollama' }}>
+        <span class="ico" aria-hidden="true">🖥️</span><b>Local · Qwen</b><span>Runs on this Mac with Ollama. Private and free.</span></label>
+      <label class="choice"><input type="radio" name="provider" value="anthropic" {{ 'checked' if provider == 'anthropic' }}>
+        <span class="ico" aria-hidden="true">✳️</span><b>Claude</b><span>Anthropic cloud. Strong summaries and replies. Needs an API key.</span></label>
+      <label class="choice"><input type="radio" name="provider" value="openai" {{ 'checked' if provider == 'openai' }}>
+        <span class="ico" aria-hidden="true">◎</span><b>GPT</b><span>OpenAI cloud. Needs an API key.</span></label>
+    </div>
+
+    <div data-when="provider=ollama">
+      <label class="field" for="model_ollama">Local model</label>
+      {% if local_models %}
+      <select id="model_ollama" name="model_ollama">
+        {% for m in local_models %}<option value="{{ m }}" {{ 'selected' if provider == 'ollama' and current_model == m }}>{{ m }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input type="text" id="model_ollama" name="model_ollama" value="{{ current_model if provider == 'ollama' }}" placeholder="qwen3.5:27b">
+      <div class="callout warn">Ollama is not reachable at {{ s.ollama_base }}. Start the Ollama app, or type a model name.</div>
+      {% endif %}
+      <div class="hint" style="margin-top:6px">Measured on this Mac: qwen3.5:9b ≈ 2 s per email, 27b ≈ 9 s, 35b ≈ 11 s. Bigger writes better replies.</div>
+    </div>
+
+    <div data-when="provider=anthropic">
+      <label class="field" for="model_anthropic">Claude model</label>
+      <select id="model_anthropic" name="model_anthropic">
+        {% for m in claude_models %}<option value="{{ m }}" {{ 'selected' if provider == 'anthropic' and current_model == m }}>{{ m }}</option>{% endfor %}
+      </select>
+      <div class="hint" style="margin-top:6px">Sonnet is the best balance; Haiku is fastest and cheapest; Opus is the most capable.</div>
+      {{ secret('anthropic_api_key', 'Anthropic API key', 'Create one at console.anthropic.com → API keys.') }}
+    </div>
+
+    <div data-when="provider=openai">
+      {{ secret('openai_api_key', 'OpenAI API key', 'Create one at platform.openai.com → API keys.') }}
+      <label class="field" for="model_openai">GPT model</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <input type="text" id="model_openai" name="model_openai" list="gpt-models" value="{{ current_model if provider == 'openai' }}" placeholder="Load the list, or type a model id">
+        <button type="button" class="btn" data-test="/api/openai-models" data-out="#gpt-out" data-list="#gpt-models" style="white-space:nowrap">Load my models</button>
+      </div>
+      <datalist id="gpt-models"></datalist>
+      <div class="result" id="gpt-out" role="status"></div>
+    </div>
+
+    <div class="callout warn" data-when="provider=anthropic|openai">Cloud models receive the full text of each email. Add a <a href="/rules">“Keep private” rule</a> for senders that must stay on this Mac.</div>
+
+    <div class="row" style="margin-top:16px"><button type="button" class="btn" data-test="/api/test-model" data-out="#model-out">Test this model</button></div>
+    <div class="result" id="model-out" role="status"></div>
+
+    <details style="margin-top:18px"><summary>More model options</summary>
+      <datalist id="all-models">
+        {% for m in local_models %}<option value="ollama_chat/{{ m }}">{% endfor %}
+        {% for m in claude_models %}<option value="anthropic/{{ m }}">{% endfor %}
+      </datalist>
+      <div class="grid2">
+        <div><label class="field" for="local_model">Model for “Keep private” rules</label>
+          <input type="text" id="local_model" name="local_model" list="all-models" value="{{ s.local_model }}"></div>
+        <div><label class="field" for="fallback_model">Fallback if the main model fails <span class="hint">· optional</span></label>
+          <input type="text" id="fallback_model" name="fallback_model" list="all-models" value="{{ s.fallback_model }}" placeholder="e.g. ollama_chat/qwen3.5:9b"></div>
+        <div><label class="field" for="ollama_base">Ollama URL</label>
+          <input type="text" id="ollama_base" name="ollama_base" value="{{ s.ollama_base }}"></div>
+        <div><label class="field" for="ollama_num_ctx">Ollama context length</label>
+          <input type="number" id="ollama_num_ctx" name="ollama_num_ctx" value="{{ s.ollama_num_ctx }}"></div>
+      </div>
+      <label class="switch"><input type="checkbox" name="ollama_think" {{ 'checked' if s.ollama_think }}> Let local models “think” first <span class="hint">· about 10× slower, rarely better for email</span></label>
+    </details>
+  </section>
+
+  <!-- 5. alerts -->
+  <section class="step" hidden>
+    <h2 tabindex="-1">When should you hear about it?</h2>
+    <p class="sub">Important mail gets an instant Slack alert with a summary, actions and reply drafts. The rest arrives in a digest.</p>
+    <label class="field" for="alert_min_priority">Instant alert for</label>
+    <select id="alert_min_priority" name="alert_min_priority">
+      {% for v, label in [(5, "Only urgent mail (priority 5)"), (4, "Important and urgent mail (priority 4+) · recommended"), (3, "Anything worth reading (priority 3+)"), (6, "Nothing — digest only")] %}
+      <option value="{{ v }}" {{ 'selected' if s.alert_min_priority == v }}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="field">How alerts reach Slack</label>
+    <div class="choices" role="radiogroup" aria-label="Alert delivery">
+      <label class="choice"><input type="radio" name="alert_mode" value="instant" {{ 'checked' if s.alert_mode != 'bundled' }}>
+        <span class="ico" aria-hidden="true">⚡</span><b>Instantly</b><span>One Slack message per important email, right after each check.</span></label>
+      <label class="choice"><input type="radio" name="alert_mode" value="bundled" {{ 'checked' if s.alert_mode == 'bundled' }}>
+        <span class="ico" aria-hidden="true">📦</span><b>Bundled</b><span>Collect alerts and send them together, fewer interruptions.</span></label>
+    </div>
+    <div data-when="alert_mode=bundled">
+      <label class="field" for="alert_batch_min">Send the bundle every</label>
+      <select id="alert_batch_min" name="alert_batch_min">
+        {% for v in [15, 30, 60, 120, 240] %}<option value="{{ v }}" {{ 'selected' if s.alert_batch_min == v }}>{{ v if v < 60 else v // 60 }} {{ 'minutes' if v < 60 else 'hour' if v == 60 else 'hours' }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="grid2">
+      <div><label class="field" for="digest_times">Digest times <span class="hint">· 24h, comma separated</span></label>
+        <input type="text" id="digest_times" name="digest_times" value="{{ s.digest_times }}" pattern="\s*\d{1,2}:\d{2}(\s*,\s*\d{1,2}:\d{2})*\s*" title="For example 08:00,18:00" required></div>
+      <div><label class="field" for="interval_min">Check for new mail every <span class="hint">· minutes</span></label>
+        <input type="number" id="interval_min" name="interval_min" value="{{ s.interval_min }}" min="1" max="1440" required></div>
+      <div><label class="field" for="max_per_run">Most emails per check</label>
+        <input type="number" id="max_per_run" name="max_per_run" value="{{ s.max_per_run }}" min="1" max="500" required></div>
+      <div><label class="field" for="first_run_days">First check looks back <span class="hint">· days</span></label>
+        <input type="number" id="first_run_days" name="first_run_days" value="{{ s.first_run_days }}" min="0" max="30" required></div>
+    </div>
+  </section>
+
+  <!-- 6. about you -->
+  <section class="step" hidden>
+    <h2 tabindex="-1">Tell the agent about you</h2>
+    <p class="sub">This helps it judge what matters to you and write replies in your voice.</p>
+    <label class="field" for="about_me">About you</label>
+    <input type="text" id="about_me" name="about_me" value="{{ s.about_me }}"
+           placeholder="e.g. Sam, engineering manager at Acme. My manager is Priya. I reply briefly and friendly.">
+    <details style="margin-top:18px"><summary>Edit the full prompt</summary>
+      <p class="hint"><code>{about_me}</code> is replaced with the text above. Keep the JSON format, the agent depends on it.</p>
+      <textarea id="prompt" name="prompt" rows="18" aria-label="Prompt">{{ s.prompt }}</textarea>
+      <label class="switch"><input type="checkbox" name="reset_prompt"> Reset to the default prompt</label>
+    </details>
+  </section>
+
+  <!-- 7. review -->
+  <section class="step" hidden data-review>
+    <h2 tabindex="-1">Review and turn on</h2>
+    <p class="sub">Check the summary, then save.</p>
+    <dl class="review glass" style="padding:18px">
+      <dt>Mail accounts</dt><dd>{% for a in s.accounts %}{{ a.imap_user }}{{ ' (paused)' if not a.get('enabled', True) }}{{ ', ' if not loop.last }}{% else %}None yet — <a href="/accounts">add one</a>{% endfor %}</dd>
+      <dt>Slack</dt><dd id="r-slack"></dd>
+      <dt>AI model</dt><dd id="r-model"></dd>
+      <dt>Alerts</dt><dd id="r-alerts"></dd>
+      <dt>Digest</dt><dd id="r-digest"></dd>
+    </dl>
+    <label class="switch" style="margin-top:20px"><input type="checkbox" name="enabled" {{ 'checked' if s.enabled }}> Check my mail automatically</label>
+  </section>
+
+  <div class="wizard-nav">
+    <button type="button" class="btn ghost" data-prev>← Back</button>
+    <span>
+      <button type="button" class="btn primary" data-next>Continue →</button>
+      <button type="submit" class="btn primary" data-finish hidden>Save setup</button>
+    </span>
+  </div>
+</form>
+
+<script>
+document.getElementById('setup').addEventListener('step', e => {
+  if (!e.detail.matches('[data-review]')) return;
+  const f = e.currentTarget, v = n => (f.elements[n]?.value || '').trim();
+  const pick = n => f.querySelector(`[name="${n}"]:checked`)?.value;
+  const provider = pick('provider');
+  const names = { ollama: 'Local', anthropic: 'Claude', openai: 'GPT' };
+  const set = (id, text) => document.getElementById(id).textContent = text;
+  set('r-slack', v('slack_webhook') ? 'New webhook entered' : {{ ('Saved webhook' if secret_set.slack_webhook else 'Not set — alerts will fail') | tojson }});
+  set('r-model', `${names[provider] || '?'} · ${v('model_' + provider) || '(none chosen)'}`);
+  const mode = pick('alert_mode') === 'bundled' ? `bundled every ${f.elements.alert_batch_min.selectedOptions[0].text}` : 'sent instantly';
+  set('r-alerts', f.elements.alert_min_priority.selectedOptions[0].text + ` · ${mode} · checks every ${v('interval_min')} min`);
+  set('r-digest', v('digest_times'));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,474 @@
+{% extends "base.html" %}
+{% block body %}
+{% set HOW = {"weekly": "Weekly", "monthly": "Monthly", "quarterly": "Quarterly", "yearly": "Yearly"} %}
+{% macro rel(d) %}{% set n = (d - now.date()).days %}{{ 'today' if n == 0 else 'tomorrow' if n == 1 else ('in %d days' % n if n > 0 else '%d days ago' % -n) }}{% endmacro %}
+<style>
+  .secnav { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 12px; margin: -6px 0 18px; }
+  .secnav a { padding: 6px 12px; border-radius: 99px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .secnav a:hover { background: rgba(255,255,255,.08); color: var(--text); text-decoration: none; }
+  section { scroll-margin-top: 70px; }
+  .stats.six { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .stats.six .n { font-size: 24px; }
+  .insights { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .ins { padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--stroke);
+    box-shadow: inset 3px 0 0 var(--tone); display: flex; gap: 12px; cursor: pointer; text-align: left; color: inherit; font: inherit; width: 100%; }
+  .ins:hover { background: rgba(255,255,255,.09); } .ins .ico { font-size: 22px; line-height: 1.2; }
+  .ins b { display: block; margin-bottom: 3px; } .ins span { color: var(--muted); font-size: 13.5px; }
+  .ai-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .ai-sum { font-size: 15.5px; margin: 4px 0 16px; padding: 14px 16px; border-radius: 14px; background: rgba(139,123,255,.12); border: 1px solid rgba(139,123,255,.3); }
+  .ai { padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--stroke); border-left: 4px solid var(--tone); }
+  .ai b { display: block; margin-bottom: 4px; } .ai p { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+  .ai .foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+  .sev-high { --tone: var(--bad); } .sev-medium { --tone: var(--warn); } .sev-low { --tone: var(--accent-2); }
+  .tone-bad { --tone: var(--bad); } .tone-warn { --tone: var(--warn); } .tone-good { --tone: var(--ok); } .tone-info { --tone: var(--accent-2); }
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 220px; padding: 10px 4px 0; border-bottom: 1px solid var(--stroke); }
+  .chart .m { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .chart .bars { display: flex; gap: 3px; align-items: flex-end; height: 100%; width: 100%; justify-content: center; }
+  .chart .bar { width: 42%; max-width: 22px; border-radius: 6px 6px 2px 2px; min-height: 2px; }
+  .bar.in { background: linear-gradient(var(--ok), rgba(52,211,153,.4)); } .bar.out { background: linear-gradient(var(--accent), rgba(139,123,255,.4)); }
+  .chart-labels { display: flex; gap: 10px; padding: 6px 4px 0; } .chart-labels div { flex: 1; text-align: center; font-size: 12px; color: var(--muted); }
+  .chart-labels .net { display: block; font-weight: 700; } .pos { color: var(--ok); } .neg { color: var(--bad); }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } @media (max-width: 900px) { .year { grid-template-columns: repeat(3, 1fr); } }
+  .month { padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); min-height: 70px; }
+  .month h4 { margin: 0 0 6px; font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+  .chip { display: block; font-size: 12.5px; padding: 5px 8px; border-radius: 9px; background: rgba(139,123,255,.16); margin-top: 5px; }
+  .chip small { color: var(--muted); display: block; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .card { padding: 18px; border-radius: 18px; background: linear-gradient(135deg, rgba(139,123,255,.18), rgba(61,214,245,.08)); border: 1px solid var(--stroke); }
+  .card .bal { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
+  .meter { height: 8px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; margin: 8px 0 4px; }
+  .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--ok), var(--warn)); }
+  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; margin: 12px 0 0; } .card dt { color: var(--muted); } .card dd { margin: 0; text-align: right; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type=search], .toolbar select { width: auto; flex: 1 1 160px; padding: 8px 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chips button { border: 1px solid var(--stroke); background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 99px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .chips button[aria-pressed=true] { background: var(--glass-strong); color: var(--text); border-color: var(--stroke-strong); }
+  .linkish { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; text-align: left; }
+  .linkish:hover { text-decoration: underline; } .linkish[aria-expanded]::after { content: " ▾"; color: var(--faint); font-weight: 400; }
+  .hist { display: flex; align-items: flex-end; gap: 4px; height: 70px; padding: 6px 0; }
+  .hist div { flex: 1; max-width: 34px; background: rgba(139,123,255,.55); border-radius: 4px 4px 1px 1px; min-height: 3px; }
+  .hbar { display: grid; grid-template-columns: 140px 1fr 90px; gap: 10px; align-items: center; padding: 6px 4px; border-radius: 10px; cursor: pointer; width: 100%;
+    background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+  .hbar:hover { background: rgba(255,255,255,.06); }
+  .hbar .track { height: 12px; border-radius: 99px; background: rgba(255,255,255,.06); position: relative; }
+  .hbar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .hbar .last { position: absolute; top: -3px; width: 3px; height: 18px; border-radius: 2px; background: var(--warn); }
+  .amt { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .in-amt { color: var(--ok); }
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; padding: 12px 16px; border-radius: 14px; max-width: 420px; transition: .25s; }
+  .toast:empty { opacity: 0; pointer-events: none; }
+  .gone { opacity: 0; transition: .3s; }
+  .btn.on { border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.14); color: #a7f3d0; }
+  .toast { font-weight: 600; box-shadow: 0 0 0 1px rgba(52,211,153,.5), 0 10px 40px rgba(0,0,0,.5); }
+  .when { text-align: right; margin-top: 2px; }
+</style>
+
+<div class="page-head">
+  <div><h1>Money</h1>
+    <p class="sub">{% if accounts %}From {{ accounts.values() | sum(attribute='count') }} statements across {{ accounts | length }} accounts.
+      {% endif %}Add each month's PDFs to your statements folder: this page and Narada's reminders update by themselves.</p></div>
+</div>
+
+{% if not accounts %}
+<div class="panel glass">
+  <h2>No statements read yet</h2>
+  <p>Put your bank and credit card statement PDFs in <code>{{ folder }}</code>, then press <b>Read folder now</b> below.
+    I can read HSBC current account, American Express, Tesco Bank and MBNA statements.</p>
+</div>
+{% else %}
+
+<nav class="secnav glass" aria-label="Sections">
+  <a href="#overview">Overview</a><a href="#review">AI review</a><a href="#cashflow">Cash flow</a><a href="#coming">Coming up</a><a href="#renewals">Renewals</a>
+  <a href="#cards">Cards</a><a href="#regular">Regular payments</a><a href="#spending">Spending</a><a href="#explore">Transactions</a><a href="#statements">Statements</a>
+</nav>
+
+<section id="overview">
+<div class="stats six">
+  <div class="stat glass"><div class="n">{{ fmt(avg_in) }}</div><div class="l">Comes in a month (average)</div></div>
+  <div class="stat glass"><div class="n">{{ fmt(avg_out) }}</div><div class="l">Goes out a month (average)</div></div>
+  <div class="stat glass"><div class="n">{{ fmt(o.per_month) }}</div><div class="l">Regular payments a month</div></div>
+  <div class="stat glass"><div class="n {{ 'pos' if avg_in > o.per_month else 'neg' }}">{{ fmt(avg_in - o.per_month) }}</div><div class="l">Left after regular payments</div></div>
+  <div class="stat glass"><div class="n">{{ fmt(o.card_total) }}</div><div class="l">Owed on credit cards</div></div>
+  <div class="stat glass"><div class="n">{{ fmt(cash) if cash is not none else '–' }}</div><div class="l">In your HSBC account (last statement)</div></div>
+</div>
+
+{% if insights %}
+<div class="panel glass">
+  <h2>💡 What stands out</h2>
+  <div class="insights">
+    {% for i in insights %}
+    <button class="ins tone-{{ i.tone }}" type="button" data-go="{{ i.link }}">
+      <span class="ico" aria-hidden="true">{{ i.icon }}</span><div><b>{{ i.title }}</b><span>{{ i.detail }}</span></div>
+    </button>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+</section>
+
+<section id="review" class="panel glass">
+  <div class="ai-head">
+    <div><h2 style="margin-bottom:4px">🧠 AI review</h2>
+      <div class="muted small">{% if ai %}Reviewed {{ ai.at[:16].replace('T', ' ') }} with {{ ai.model.split('/', 1)[1] }} · {{ ai.statements }} statements{% if ai.statements != statement_count %} · <b>new statements since: review again</b>{% endif %}
+        {% else %}A model reads all your statements and points out what to look at: unusual charges, avoidable fees, price rises, risks.{% endif %}</div></div>
+    <form id="ai-run" class="row" style="gap:8px">
+      <select id="ai-model" aria-label="Model for the review">
+        {% for m in ai_models %}<option value="{{ m }}">{{ m.split('/', 1)[1] }}{{ ' · on this Mac' if m.startswith('ollama') else ' · cloud' }}</option>{% endfor %}
+      </select>
+      <button class="btn primary" id="ai-go" {% if ai_running %}disabled{% endif %}>{{ '⏳ Reviewing…' if ai_running else ('🔄 Review again' if ai else '🧠 Review my money') }}</button>
+    </form>
+  </div>
+  <div class="muted small" id="ai-note" hidden>⚠️ Cloud model: your statement summaries are sent to the provider. Private payees stay masked.</div>
+  {% if ai %}
+  {% if ai.summary %}<div class="ai-sum">{{ ai.summary }}</div>{% endif %}
+  <div class="insights">
+    {% for i in ai.insights %}
+    <div class="ai sev-{{ i.severity }}">
+      <b>{{ {'high': '🔴', 'medium': '🟠', 'low': '🔵'}[i.severity] }} {{ i.title }}</b>
+      <p>{{ i.detail }}</p>
+      <div class="foot">
+        {% if i.saving %}<span class="pill ok">Save about {{ fmt(i.saving) }} a year</span>{% endif %}
+        {% if i.action %}{% if i.action.type == 'open' %}<a class="btn small" href="{{ i.action.url }}">{{ i.action.label }}</a>
+        {% else %}<button class="btn small primary" type="button" data-act='{{ i.action | tojson }}'>{{ i.action.label }}</button>{% endif %}{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<section id="cashflow" class="panel glass">
+  <div class="row" style="justify-content:space-between"><h2>📈 Cash flow, month by month</h2>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Money in</span><span><i style="background:var(--accent)"></i>Money out</span></div></div>
+  <div class="chart" role="img" aria-label="Money in and out for each month">
+    {% for m, v in monthly.items() %}
+    <div class="m"><div class="bars">
+      <div class="bar in" style="height:{{ (v['in'] / max_month * 100) | round(1) }}%" title="{{ m }} in: {{ fmt(v['in']) }}"></div>
+      <div class="bar out" style="height:{{ (v['out'] / max_month * 100) | round(1) }}%" title="{{ m }} out: {{ fmt(v['out']) }}"></div>
+    </div></div>
+    {% endfor %}
+  </div>
+  <div class="chart-labels">
+    {% for m, v in monthly.items() %}{% set net = v['in'] - v['out'] %}
+    <div>{{ m[5:] }}/{{ m[2:4] }}<span class="net {{ 'pos' if net >= 0 else 'neg' }}">{{ '+' if net >= 0 }}{{ '{:,.0f}'.format(net) }}</span></div>
+    {% endfor %}
+  </div>
+  <p class="small muted">Card repayments, savings and transfers between your own accounts are left out, so nothing counts twice. Hover a bar for the exact figure.</p>
+</section>
+
+<div class="grid2">
+<section id="coming" class="panel glass">
+  <h2>📆 Next 30 days <span class="muted small">· {{ fmt(o.coming | sum(attribute='amount')) }} going out</span></h2>
+  {% if o.coming %}
+  <table><tbody>
+    {% for x in o.coming %}
+    <tr><td class="small" style="white-space:nowrap"><b>{{ x.date.strftime('%a %d %b') }}</b><div class="muted">{{ rel(x.date) }}</div></td>
+      <td><b>{{ x.name }}</b><div class="muted small">{{ x.what }}</div></td><td class="amt"><b>{{ fmt(x.amount) }}</b></td></tr>
+    {% endfor %}
+  </tbody></table>
+  <p class="small muted">Expected from previous payments, so a date can be a day or two out.</p>
+  {% else %}<p class="muted">Nothing expected in the next 30 days.</p>{% endif %}
+</section>
+
+<section id="renewals" class="panel glass">
+  <h2>🗓️ Yearly renewals, next 12 months</h2>
+  <div class="year">
+    {% set first = now.date().replace(day=1) %}
+    {% for k in range(12) %}{% set y = first.year + (first.month - 1 + k) // 12 %}{% set mo = (first.month - 1 + k) % 12 + 1 %}
+    <div class="month"><h4>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo - 1] }} {{ '%02d' % (y % 100) }}</h4>
+      {% for x in renewals if x.date.year == y and x.date.month == mo %}
+      <span class="chip">{{ x.name }}<small>{{ x.date.strftime('%d %b') }}{{ ' · ' + fmt(x.amount) if x.amount }}{{ ' · probably' if x.guessed }}</small></span>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small muted">Yearly payments seen once in your statements are marked “probably”: check the date on the policy.</p>
+</section>
+</div>
+
+<section id="cards" class="panel glass">
+  <h2>💳 Credit cards</h2>
+  <div class="cards">
+    {% for c in o.cards %}
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><b>{{ c.account }}</b>
+        <form method="post" action="/money/card" data-ajax="card">
+          <input type="hidden" name="account" value="{{ c.account }}"><input type="hidden" name="on" value="{{ '1' if c.account in card_off else '0' }}">
+          <button class="btn small {{ '' if c.account in card_off else 'ghost' }}">{{ '🔕 Reminders off' if c.account in card_off else '🔔 Reminders on' }}</button></form></div>
+      <div class="bal">{{ fmt(c.balance) }}</div>
+      {% if c.limit %}{% set used = c.balance / c.limit * 100 %}<div class="meter" title="{{ used | round | int }}% of the limit"><i style="width:{{ [used, 100] | min }}%"></i></div>
+      <div class="small muted">{{ used | round | int }}% of {{ fmt(c.limit) }} limit</div>{% endif %}
+      <dl>
+        {% if c.due %}<dt>Payment due</dt><dd><b>{{ c.due.strftime('%a %d %b') }}</b> <span class="muted">({{ rel(c.due) }})</span></dd>{% endif %}
+        <dt>Going out</dt><dd>{% if c.debit is not none %}<b>{{ fmt(c.debit) }}</b> by Direct Debit{% else %}<b>{{ fmt(c.balance) }}</b>, pay by hand{% endif %}</dd>
+        {% if c.debit is not none and c.balance - c.debit > 1 %}<dt>Left on the card</dt><dd class="neg">{{ fmt(c.balance - c.debit) }}</dd>{% endif %}
+        {% if c.est_interest %}<dt>Interest next month</dt><dd class="neg">≈ {{ fmt(c.est_interest) }}</dd>{% endif %}
+        {% for p in c.promos %}<dt>{{ p.name }}</dt><dd>{{ fmt(p.balance) }} at {{ p.rate | float }}% until {{ p.ends.strftime('%d %b %Y') }}</dd>{% endfor %}
+        {% if c.fee_date %}<dt>Annual fee</dt><dd>{{ c.fee_date.strftime('%d %b %Y') }}</dd>{% endif %}
+        <dt>Statement to</dt><dd>{{ c.end.strftime('%d %b %Y') }}</dd>
+      </dl>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small muted">Narada reminds you before each card payment, before a 0% offer ends and before an annual fee. Cards with no recent statement aren't shown.</p>
+</section>
+
+<section id="regular" class="panel glass">
+  <h2>🔁 Regular payments <span class="muted small">· {{ fmt(o.per_month) }} a month · {{ fmt(o.per_year) }} a year</span></h2>
+  <div class="toolbar">
+    <input type="search" id="reg-q" placeholder="Search payments…" aria-label="Search regular payments">
+    <select id="reg-sort" aria-label="Sort by">
+      <option value="cost">Biggest first</option><option value="next">Next payment first</option><option value="name">Name A–Z</option></select>
+  </div>
+  <div class="chips" id="reg-chips" role="group" aria-label="Filter by category">
+    <button type="button" data-cat="" aria-pressed="true">All <span class="muted">{{ o.regular | length }}</span></button>
+    {% for cat, rs in o.by_cat.items() %}<button type="button" data-cat="{{ cat }}" aria-pressed="false">{{ cat }} <span class="muted">{{ fmt(rs | sum(attribute='per_month')) }}</span></button>{% endfor %}
+  </div>
+  <table id="reg-table">
+    <thead><tr><th>Payment</th><th>Category</th><th>How often</th><th class="amt">Amount</th><th>Next</th><th></th></tr></thead>
+    {% for r in o.regular %}
+    <tbody data-cat="{{ r.category }}" data-text="{{ (r.name ~ ' ' ~ r.account ~ ' ' ~ r.category) | lower }}"
+           data-cost="{{ r.per_month }}" data-next="{{ r.next.isoformat() }}" data-name="{{ r.name | lower }}">
+      <tr>
+        <td><button class="linkish" type="button" aria-expanded="false" aria-controls="h{{ loop.index }}">{{ r.name }}</button>
+          <div class="muted small">{{ r.how }} · {{ r.account }}</div></td>
+        <td><form method="post" action="/money/regular" data-ajax="category"><input type="hidden" name="payee" value="{{ r.payee_token }}">
+          <input type="hidden" name="action" value="category">
+          <select name="category" aria-label="Category for {{ r.name }}" style="width:auto;padding:6px 8px;font-size:13px">
+            {% for c in categories %}<option {{ 'selected' if c == r.category }}>{{ c }}</option>{% endfor %}</select></form></td>
+        <td class="small">{{ HOW[r.cadence] }}{% if r.guessed %} <span class="muted">(probably)</span>{% endif %}</td>
+        <td class="amt"><b>{{ fmt(r.amount) }}</b>{% if r.previous %}<div><span class="pill p3">was {{ fmt(r.previous) }}</span></div>{% endif %}
+          {% if r.cadence != 'monthly' %}<div class="muted small">{{ fmt(r.per_month) }}/month</div>{% endif %}</td>
+        <td class="small" style="white-space:nowrap"><b>{{ r.next.strftime('%d %b') }}</b><div class="muted">{{ rel(r.next) }}</div></td>
+        <td style="white-space:nowrap;text-align:right">
+          <form method="post" action="/money/regular" data-ajax="remind" style="display:inline-block;vertical-align:top"><input type="hidden" name="key" value="{{ r.token }}">
+            {% if r.item_id %}<button class="btn small on" name="action" value="unremind" title="Click to stop these reminders">✅ Reminder set</button>
+            {% else %}<button class="btn small primary" name="action" value="remind">🔔 Remind me</button>{% endif %}
+            {% set first = first_reminder(r.item_id) if r.item_id else none %}
+            <div class="small muted when">{{ ('Reminder ' + first.strftime('%a %d %b')) if first else ('Reminder on the day' if r.item_id else '') }}</div></form>
+          <form method="post" action="/money/regular" data-ajax="ignore" style="display:inline"><input type="hidden" name="key" value="{{ r.token }}">
+            <button class="btn small ghost" name="action" value="ignore" title="Not a regular payment: hide it">Hide</button></form>
+          {% if not r.name.startswith('Private payment') %}<form method="post" action="/money/regular" data-ajax="private" style="display:inline"><input type="hidden" name="payee" value="{{ r.payee_token }}">
+            <button class="btn small ghost" name="action" value="private" title="Hide this payee's name on screen and in Slack" aria-label="Make private">🙈</button></form>{% endif %}
+        </td>
+      </tr>
+      <tr id="h{{ loop.index }}" hidden><td colspan="6">
+        {% set hmax = r.history | map(attribute=1) | max %}
+        <div class="small muted">{{ r.count }} payment{{ 's' if r.count != 1 }} since {{ r.history[0][0].strftime('%d %b %Y') }} · {{ fmt(r.history | sum(attribute=1)) }} in total</div>
+        <div class="hist">{% for d, a in r.history %}<div style="height:{{ (a / hmax * 100) | round(1) }}%" title="{{ d.strftime('%d %b %Y') }}: {{ fmt(a) }}"></div>{% endfor %}</div>
+        <div class="small muted">{{ r.history[0][0].strftime('%b %Y') }} → {{ r.history[-1][0].strftime('%b %Y') }} · hover a bar for the date and amount</div>
+      </td></tr>
+    </tbody>
+    {% endfor %}
+  </table>
+  {% if stopped %}
+  <details><summary>Stopped or not seen lately ({{ stopped | length }})</summary>
+    <table><tbody>{% for r in stopped %}
+      <tr><td><b>{{ r.name }}</b><div class="muted small">{{ r.category }} · {{ r.account }}</div></td><td>{{ HOW[r.cadence] }}</td>
+        <td class="amt">{{ fmt(r.amount) }}</td><td class="small">last paid {{ r.last.strftime('%d %b %Y') }}</td></tr>
+    {% endfor %}</tbody></table></details>
+  {% endif %}
+  {% if ignored %}
+  <details><summary>Hidden ({{ ignored | length }})</summary>
+    <table><tbody>{% for r in ignored %}
+      <tr><td><b>{{ r.name }}</b><div class="muted small">{{ r.account }}</div></td><td class="amt">{{ fmt(r.amount) }}</td>
+        <td><form method="post" action="/money/regular" data-ajax="unignore"><input type="hidden" name="key" value="{{ r.token }}">
+          <button class="btn small ghost" name="action" value="unignore">Show again</button></form></td></tr>
+    {% endfor %}</tbody></table></details>
+  {% endif %}
+</section>
+
+<div class="grid2">
+<section id="spending" class="panel glass">
+  <h2>📊 Where the money goes</h2>
+  <p class="small muted" style="margin-top:-8px">Monthly average per category; the yellow mark is last month. Click one to see its
+    transactions. Changed a category? Reload to redraw these bars.</p>
+  {% set cmax = (cats | map(attribute='avg') | list + cats | map(attribute='last') | list + [1]) | max %}
+  {% for c in cats %}
+  <button class="hbar" type="button" data-explore="{{ c.category }}" title="Last month {{ fmt(c.last) }} · 12 months {{ fmt(c.total) }}">
+    <span class="small">{{ c.category }}</span>
+    <span class="track"><span class="fill" style="width:{{ (c.avg / cmax * 100) | round(1) }}%"></span>
+      <span class="last" style="left:{{ (c.last / cmax * 100) | round(1) }}%"></span></span>
+    <span class="amt small">{{ fmt(c.avg) }}</span>
+  </button>
+  {% endfor %}
+</section>
+<section class="panel glass">
+  <h2>🏪 Where you spend most <span class="muted small">· 12 months</span></h2>
+  <table><tbody>{% for p in top %}
+    <tr><td><button class="linkish" type="button" data-search="{{ p.name }}">{{ p.name }}</button><div class="muted small">{{ p.count }} payment{{ 's' if p.count != 1 }}</div></td>
+      <td><form method="post" action="/money/regular" data-ajax="category"><input type="hidden" name="payee" value="{{ p.payee }}">
+        <input type="hidden" name="action" value="category">
+        <select name="category" aria-label="Category for {{ p.name }}" style="width:auto;padding:5px 8px;font-size:12.5px">
+          {% for c in categories %}<option {{ 'selected' if c == p.category }}>{{ c }}</option>{% endfor %}</select></form></td>
+      <td class="amt"><b>{{ fmt(p.total) }}</b></td>
+      <td>{% if not p.name.startswith('Private payment') %}<form method="post" action="/money/regular" data-ajax="private" style="display:inline"><input type="hidden" name="payee" value="{{ p.payee }}">
+            <button class="btn small ghost" name="action" value="private" title="Hide this payee's name on screen and in Slack" aria-label="Make private">🙈</button></form>{% endif %}</td></tr>
+  {% endfor %}</tbody></table>
+</section>
+</div>
+
+<section id="explore" class="panel glass">
+  <h2>🔎 Transactions</h2>
+  <div class="toolbar">
+    <input type="search" id="tx-q" placeholder="Search: shop, payee, reference…" aria-label="Search transactions">
+    <select id="tx-cat" aria-label="Category"><option value="">All categories</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+    <select id="tx-acct" aria-label="Account"><option value="">All accounts</option>{% for a in txns | map(attribute='a') | unique | sort %}<option>{{ a }}</option>{% endfor %}</select>
+    <select id="tx-month" aria-label="Month"><option value="">All months</option>{% for m in txns | map(attribute='d') | map('truncate', 7, True, '') | unique | sort | reverse %}<option>{{ m }}</option>{% endfor %}</select>
+    <select id="tx-dir" aria-label="Direction"><option value="">In and out</option><option value="out">Money out</option><option value="in">Money in</option></select>
+  </div>
+  <p class="small" id="tx-sum" aria-live="polite"></p>
+  <table><thead><tr><th>Date</th><th>Payee</th><th>Category</th><th>Account</th><th class="amt">Amount</th><th></th></tr></thead><tbody id="tx-body"></tbody></table>
+  <div class="row" style="justify-content:center;margin-top:10px"><button class="btn small" type="button" id="tx-more" hidden>Show more</button></div>
+</section>
+{% endif %}
+
+<section id="statements" class="panel glass">
+  <h2>📄 Statements</h2>
+  {% if accounts %}
+  <table>
+    <thead><tr><th>Account</th><th>Statements</th><th>From</th><th>To</th></tr></thead>
+    <tbody>{% for name, a in accounts | dictsort %}
+      <tr><td><b>{{ name }}</b></td><td>{{ a.count }}</td><td class="small">{{ a.first }}</td><td class="small">{{ a.last }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% if private %}
+  <details><summary>🙈 Private payees ({{ private | length }}): names hidden on screen and in Slack</summary>
+    <p class="small muted">Shown as “Private payment #…”. Their payments still count in every total. To see who they are, open the list below.</p>
+    <details><summary>Show the real names</summary>
+      <table><tbody>{% for x in private %}
+        <tr><td><b>{{ x.label }}</b></td><td>{{ x.name }}</td>
+          <td><form method="post" action="/money/regular" data-ajax="public"><input type="hidden" name="payee" value="{{ x.label }}">
+            <button class="btn small ghost" name="action" value="public">Show by name</button></form></td></tr>
+      {% endfor %}</tbody></table></details>
+  </details>
+  {% endif %}
+  {% if problems %}
+  <div class="callout warn"><b>Couldn't use {{ problems | length }} file{{ 's' if problems | length != 1 }}:</b>
+    {% for p in problems %}<div class="small">{{ p.file }}: {{ p.check_text }}</div>{% endfor %}</div>
+  {% endif %}
+  <form method="post" action="/money/scan">
+    <label class="field" for="folder">Statements folder</label>
+    <input type="text" id="folder" name="folder" value="{{ folder }}">
+    <p class="small muted">New PDFs here are read within a minute and Narada sends you what changed. Each statement is checked
+      against its own totals. Files already read are skipped. Everything stays on this Mac.</p>
+    <div class="row"><button class="btn primary">Read folder now</button></div>
+  </form>
+</section>
+
+<div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const TX = {{ txns | tojson }};
+const $ = id => document.getElementById(id);
+const gbp = v => '£' + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toast = msg => { const t = $('toast'); t.textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => t.textContent = '', 7000); };
+
+// Buttons act in place: no reload, no jump to the top.
+document.addEventListener('submit', async e => {
+  const form = e.target, kind = form.dataset.ajax;
+  if (!kind) return;
+  e.preventDefault();
+  const btn = e.submitter, body = new FormData(form);
+  if (btn && btn.name) body.set(btn.name, btn.value);
+  if (btn) btn.disabled = true;
+  try {
+    // getAttribute: a button named "action" hides form.action
+    const res = await (await fetch(form.getAttribute('action'), { method: 'POST', body, headers: { 'X-Fetch': '1' } })).json();
+    toast(res.msg);
+    if (kind === 'remind' && btn) {
+      btn.value = res.on ? 'unremind' : 'remind'; btn.textContent = res.on ? '✅ Reminder set' : '🔔 Remind me';
+      btn.title = res.on ? 'Click to stop these reminders' : '';
+      btn.classList.toggle('primary', !res.on); btn.classList.toggle('on', !!res.on);
+      form.querySelector('.when').textContent = res.when || '';
+    } else if (kind === 'ignore' || kind === 'unignore') {
+      const row = form.closest('tbody[data-cat]') || form.closest('tr');
+      row.classList.add('gone'); setTimeout(() => row.remove(), 300);
+    } else if (kind === 'category' && res.category) {
+      const tb = form.closest('tbody[data-cat]'); if (tb) tb.dataset.cat = res.category;
+      TX.forEach(t => { if (t.p === body.get('payee')) t.c = res.category; }); renderTx();
+    } else if (kind === 'private' || kind === 'public') {
+      setTimeout(() => location.reload(), 600);  // the name changes everywhere on the page
+    } else if (kind === 'card' && btn) {
+      form.querySelector('[name=on]').value = res.on ? '0' : '1';
+      btn.textContent = res.on ? '🔔 Reminders on' : '🔕 Reminders off'; btn.classList.toggle('ghost', res.on);
+    }
+  } catch (err) { toast('That didn\'t work: ' + err); }
+  if (btn) btn.disabled = false;
+});
+// AI review: runs on the server (a local model can take a few minutes), then the page shows the result.
+const aiModel = $('ai-model');
+aiModel.onchange = () => $('ai-note').hidden = aiModel.value.startsWith('ollama'); aiModel.onchange();
+$('ai-run').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('ai-go'); b.disabled = true; b.textContent = '⏳ Reviewing… (a local model can take a few minutes)';
+  try {
+    const res = await (await fetch('/money/review', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: aiModel.value }) })).json();
+    if (res.error) { toast(res.error); b.disabled = false; b.textContent = '🧠 Review my money'; return; }
+    location.hash = 'review'; location.reload();
+  } catch (err) { toast("That didn't work: " + err); b.disabled = false; b.textContent = '🧠 Review my money'; }
+};
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+  b.disabled = true;
+  try {
+    const res = await (await fetch('/ask/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b.dataset.act })).json();
+    toast(res.msg); b.textContent = '✓ ' + b.textContent;
+  } catch (err) { toast("That didn't work: " + err); b.disabled = false; }
+});
+document.querySelectorAll('form[data-ajax=category] select').forEach(s => s.onchange = () => s.form.requestSubmit());
+
+// Regular payments: search, category chips, sort, payment history.
+const regRows = () => [...document.querySelectorAll('#reg-table tbody[data-cat]')];
+let regCat = '';
+function filterReg() {
+  const q = $('reg-q').value.toLowerCase();
+  regRows().forEach(b => b.hidden = !((!regCat || b.dataset.cat === regCat) && b.dataset.text.includes(q)));
+}
+$('reg-q')?.addEventListener('input', filterReg);
+document.querySelectorAll('#reg-chips button').forEach(b => b.onclick = () => {
+  regCat = b.dataset.cat; document.querySelectorAll('#reg-chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); filterReg();
+});
+$('reg-sort')?.addEventListener('change', e => {
+  const by = e.target.value, table = $('reg-table');
+  regRows().sort((a, b) => by === 'cost' ? b.dataset.cost - a.dataset.cost : a.dataset[by].localeCompare(b.dataset[by]))
+    .forEach(r => table.appendChild(r));
+});
+document.querySelectorAll('#reg-table .linkish').forEach(b => b.onclick = () => {
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', open); $(b.getAttribute('aria-controls')).hidden = !open;
+});
+
+// Transactions explorer.
+let txLimit = 150;
+function renderTx() {
+  if (!$('tx-body')) return;
+  const q = $('tx-q').value.toLowerCase(), cat = $('tx-cat').value, acct = $('tx-acct').value, month = $('tx-month').value, dir = $('tx-dir').value;
+  const rows = TX.filter(t => (!cat || t.c === cat) && (!acct || t.a === acct) && (!month || t.d.startsWith(month)) &&
+    (!dir || (dir === 'out') === (t.v > 0)) && (!q || (t.n + ' ' + t.r + ' ' + t.c).toLowerCase().includes(q)));
+  const out = rows.filter(t => t.v > 0).reduce((s, t) => s + t.v, 0), inn = rows.filter(t => t.v < 0).reduce((s, t) => s - t.v, 0);
+  $('tx-sum').innerHTML = `<b>${rows.length}</b> transactions · out <b>${gbp(out)}</b> · in <b class="pos">${gbp(inn)}</b>`;
+  $('tx-body').innerHTML = rows.slice(0, txLimit).map(t => `<tr><td class="small" style="white-space:nowrap">${t.d}</td>
+    <td><b>${esc(t.n)}</b>${t.r.toUpperCase() !== t.n.toUpperCase() ? `<div class="muted small">${esc(t.r)}</div>` : ''}</td>
+    <td class="small">${esc(t.c)}</td><td class="small muted">${esc(t.a)}</td>
+    <td class="amt ${t.v < 0 ? 'in-amt' : ''}">${t.v < 0 ? '+' : ''}${gbp(t.v)}</td>
+    <td>${t.x ? '' : `<form method="post" action="/money/regular" data-ajax="private"><input type="hidden" name="payee" value="${esc(t.p)}">
+      <button class="btn small ghost" name="action" value="private" title="Hide this payee's name on screen and in Slack" aria-label="Make private">🙈</button></form>`}</td></tr>`).join('') ||
+    '<tr><td colspan="6" class="empty">No transactions match.</td></tr>';
+  $('tx-more').hidden = rows.length <= txLimit;
+}
+['tx-q', 'tx-cat', 'tx-acct', 'tx-month', 'tx-dir'].forEach(id => $(id)?.addEventListener('input', () => { txLimit = 150; renderTx(); }));
+$('tx-more')?.addEventListener('click', () => { txLimit += 300; renderTx(); });
+const explore = (cat, q) => { $('tx-cat').value = cat || ''; $('tx-q').value = q || ''; $('tx-month').value = ''; $('tx-dir').value = ''; txLimit = 150; renderTx();
+  $('explore').scrollIntoView({ behavior: 'smooth' }); };
+document.querySelectorAll('[data-explore]').forEach(b => b.onclick = () => explore(b.dataset.explore));
+document.querySelectorAll('[data-search]').forEach(b => b.onclick = () => explore('', b.dataset.search));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+  const go = b.dataset.go;
+  if (go.startsWith('explore:')) explore(go.slice(8)); else if (go) document.querySelector(go)?.scrollIntoView({ behavior: 'smooth' });
+});
+renderTx();
+</script>
+{% endblock %}

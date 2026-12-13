@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sahayak</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --text: #eef0f7; --muted: #a3abc2; --faint: #7d859c;
+    --glass: rgba(255,255,255,.07); --glass-strong: rgba(255,255,255,.11);
+    --stroke: rgba(255,255,255,.14); --stroke-strong: rgba(255,255,255,.28);
+    --accent: #8b7bff; --accent-2: #3dd6f5; --ok: #34d399; --warn: #fbbf24; --bad: #fb7185;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  h2[tabindex]:focus { outline: none; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    background: #0b0d1a;
+    background-image:
+      radial-gradient(900px 600px at 8% 10%, rgba(124,92,255,.45), transparent 60%),
+      radial-gradient(800px 600px at 92% 18%, rgba(34,211,238,.30), transparent 60%),
+      radial-gradient(900px 700px at 70% 95%, rgba(236,72,153,.28), transparent 60%),
+      radial-gradient(700px 500px at 15% 90%, rgba(16,185,129,.18), transparent 60%);
+    background-attachment: fixed;
+  }
+  a { color: #c4bcff; text-decoration: none; } a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  code { font: 12.5px ui-monospace, SFMono-Regular, monospace; background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; }
+
+  .glass {
+    background: var(--glass); border: 1px solid var(--stroke); border-radius: var(--radius);
+    backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 10px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+
+  /* layout */
+  .shell { display: grid; grid-template-columns: 240px 1fr; gap: 24px; padding: 24px; min-height: 100vh; }
+  .sidebar { padding: 22px 16px; position: sticky; top: 24px; height: calc(100vh - 48px); display: flex; flex-direction: column; gap: 6px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; padding: 0 10px 18px; }
+  .brand .logo { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 6px 20px rgba(139,123,255,.5); }
+  .nav a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--muted); font-weight: 500; }
+  .nav a:hover { background: rgba(255,255,255,.06); color: var(--text); text-decoration: none; }
+  .nav a[aria-current=page] { background: var(--glass-strong); color: var(--text); box-shadow: inset 0 0 0 1px var(--stroke); }
+  .nav svg { width: 18px; height: 18px; flex: none; }
+  .agent-status { margin-top: auto; padding: 14px; border-radius: 14px; background: rgba(0,0,0,.2); border: 1px solid var(--stroke); font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--faint); }
+  .dot.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); } .dot.busy { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+  main { min-width: 0; max-width: 1180px; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 6px 0 22px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; } .sub { color: var(--muted); margin: 4px 0 0; }
+  h2 { font-size: 17px; margin: 0 0 14px; } h3 { font-size: 15px; margin: 18px 0 8px; }
+  .panel { padding: 22px; margin-bottom: 22px; }
+  @media (max-width: 860px) { .shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } }
+
+  /* controls */
+  .btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--stroke); background: var(--glass-strong);
+    color: var(--text); padding: 9px 16px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; transition: .15s; }
+  .btn:hover { border-color: var(--stroke-strong); background: rgba(255,255,255,.16); }
+  .btn.primary { border: 0; background: linear-gradient(135deg, var(--accent), #6d5dfc 50%, var(--accent-2)); box-shadow: 0 8px 24px rgba(109,93,252,.45); }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn.ghost { background: transparent; } .btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+  .btn.small { padding: 6px 11px; font-size: 13px; border-radius: 10px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  label.field { display: block; margin: 14px 0 6px; font-weight: 600; font-size: 14px; }
+  .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
+  input[type=text], input[type=password], input[type=email], input[type=number], select, textarea {
+    width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--stroke); color: var(--text);
+    background: rgba(0,0,0,.25); font: inherit; transition: .15s; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,123,255,.25); }
+  select option { background: #1a1d30; }
+  textarea { font: 13px/1.5 ui-monospace, SFMono-Regular, monospace; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+  .switch { display: flex; align-items: center; gap: 12px; cursor: pointer; font-weight: 600; margin: 14px 0; }
+  .switch input { appearance: none; width: 44px; height: 26px; border-radius: 99px; background: rgba(255,255,255,.15); position: relative; cursor: pointer; transition: .2s; flex: none; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked { background: linear-gradient(135deg, var(--accent), var(--accent-2)); } .switch input:checked::after { left: 21px; }
+  details summary { cursor: pointer; color: var(--muted); font-weight: 600; margin: 10px 0; }
+
+  /* choice cards (radio) */
+  .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 8px 0 6px; }
+  .choice { position: relative; display: block; padding: 16px; border-radius: 16px; border: 1px solid var(--stroke); background: rgba(255,255,255,.04); cursor: pointer; transition: .15s; }
+  .choice:hover { border-color: var(--stroke-strong); background: rgba(255,255,255,.07); }
+  .choice input { position: absolute; opacity: 0; }
+  .choice:has(input:checked) { border-color: var(--accent); background: rgba(139,123,255,.16); box-shadow: 0 0 0 3px rgba(139,123,255,.2); }
+  .choice:has(input:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .choice b { display: block; margin-bottom: 3px; } .choice span { color: var(--muted); font-size: 13px; }
+  .choice .ico { font-size: 22px; display: block; margin-bottom: 8px; }
+
+  /* wizard */
+  .stepper { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 24px; counter-reset: s; flex-wrap: wrap; }
+  .stepper li { flex: 1; min-width: 92px; }
+  .stepper button { width: 100%; background: none; border: 0; color: var(--faint); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; padding: 0; }
+  .stepper button::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; border: 1px solid var(--stroke); font-size: 12px; }
+  .stepper button::after { content: ""; display: block; height: 3px; border-radius: 3px; margin-top: 10px; background: rgba(255,255,255,.1); }
+  .stepper .done button { color: var(--muted); } .stepper .done button::before { background: rgba(52,211,153,.2); border-color: var(--ok); }
+  .stepper .done button::after { background: var(--ok); }
+  .stepper .active button { color: var(--text); } .stepper .active button::before { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: 0; }
+  .stepper .active button::after { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .step h2 { font-size: 21px; margin-bottom: 4px; } .step > .sub { margin-bottom: 18px; }
+  .wizard-nav { display: flex; justify-content: space-between; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--stroke); }
+  .result { margin-top: 12px; padding: 10px 14px; border-radius: 12px; font-size: 14px; background: rgba(255,255,255,.06); }
+  .result:empty { display: none; } .result.ok { background: rgba(52,211,153,.14); color: #a7f3d0; } .result.bad { background: rgba(251,113,133,.14); color: #fecdd3; }
+  .callout { padding: 12px 14px; border-radius: 12px; background: rgba(61,214,245,.08); border: 1px solid rgba(61,214,245,.25); color: #cdf4fd; font-size: 14px; margin: 10px 0; }
+  .callout.warn { background: rgba(251,191,36,.08); border-color: rgba(251,191,36,.3); color: #fde68a; }
+  .review { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; } .review dt { color: var(--muted); } .review dd { margin: 0; }
+
+  /* data */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 22px; }
+  .stat { padding: 18px 20px; } .stat .n { font-size: 30px; font-weight: 700; letter-spacing: -.02em; } .stat .l { color: var(--muted); font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid rgba(255,255,255,.07); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  pre { white-space: pre-wrap; background: rgba(0,0,0,.3); border: 1px solid var(--stroke); padding: 14px; border-radius: 14px; font-size: 12.5px; max-height: 34rem; overflow: auto; margin: 8px 0; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.1); white-space: nowrap; }
+  .pill.p5, .pill.p4, .pill.error { background: rgba(251,113,133,.2); color: #fda4af; }
+  .pill.p3 { background: rgba(251,191,36,.18); color: #fcd34d; }
+  .pill.p2, .pill.ok { background: rgba(52,211,153,.16); color: #6ee7b7; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .flash { padding: 12px 16px; margin-bottom: 18px; border-radius: 14px; }
+  .flash.err { background: rgba(251,113,133,.14); border-color: rgba(251,113,133,.35); } .flash ul { margin: 4px 0 0; padding-left: 18px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px; }
+  .pager { justify-content: center; margin-top: 14px; }
+  input[type=search] { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--stroke); color: var(--text); background: rgba(0,0,0,.25); font: inherit; }
+  /* email types */
+  .t-urgent { --t: #fb7185; } .t-action { --t: #fb923c; } .t-info { --t: #60a5fa; } .t-promo { --t: #c084fc; }
+  .type { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
+    color: var(--t); background: color-mix(in srgb, var(--t) 16%, transparent); border: 1px solid color-mix(in srgb, var(--t) 35%, transparent); white-space: nowrap; }
+  .type::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--t); box-shadow: 0 0 8px var(--t); }
+  tr.mail td:first-child { box-shadow: inset 3px 0 0 var(--t); }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--stroke);
+    color: var(--muted); font-weight: 600; font-size: 14px; background: rgba(255,255,255,.03); }
+  .tab:hover { text-decoration: none; color: var(--text); border-color: var(--stroke-strong); }
+  .tab[aria-current=page] { color: var(--text); background: color-mix(in srgb, var(--t, #8b7bff) 18%, transparent); border-color: color-mix(in srgb, var(--t, #8b7bff) 55%, transparent); }
+  .tab .count { font-size: 12px; padding: 0 7px; border-radius: 99px; background: rgba(255,255,255,.1); }
+  .tab.t-urgent::before, .tab.t-action::before, .tab.t-info::before, .tab.t-promo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
+  .bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 8px; border-radius: 14px; background: rgba(0,0,0,.2); border: 1px solid var(--stroke); }
+  input[type=checkbox].pick { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar glass">
+    <div class="brand"><span class="logo" aria-hidden="true">✉</span>Sahayak</div>
+    <nav class="nav" aria-label="Main">
+      {% set links = [("/", "Home", "M3 12l9-8 9 8M5 10v10h14V10"),
+                      ("/email", "Email", "M3 5h18v14H3zM3 6l9 7 9-7"),
+                      ("/accounts", "Accounts", "M4 4h16v16H4zM4 13h4l2 3h4l2-3h4"),
+                      ("/setup", "Setup", "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"),
+                      ("/assistant", "Assistant", "M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"),
+                      ("/ask", "Ask Narada", "M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12zM9 10h.01M12 10h.01M15 10h.01"),
+                      ("/money", "Money", "M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"),
+                      ("/rules", "Rules", "M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3"),
+                      ("/narada", "Narada", "M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12zM8 11h8M8 14h5"),
+                      ("/models", "Models", "M12 2l9 5v10l-9 5-9-5V7l9-5zM12 12l9-5M12 12v10M12 12L3 7")] %}
+      {% for href, label, path in links %}
+        <a href="{{ href }}" {% if nav == href or (href != '/' and nav.startswith(href)) %}aria-current="page"{% endif %}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ path }}"/></svg>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="agent-status" role="status">
+      {% if running %}<span class="dot busy"></span>Checking mail…
+      {% elif s.enabled %}<span class="dot on"></span>Active · every {{ s.interval_min }} min
+      {% else %}<span class="dot"></span>Paused{% endif %}
+      <div class="muted small" style="margin-top:6px">{{ s.accounts | selectattr('enabled') | list | length }} mailbox(es) · {{ s.model }}</div>
+    </div>
+  </aside>
+  <main>
+    {% if msg %}<div class="flash glass" role="status">{{ msg }}</div>{% endif %}
+    {% if errors %}<div class="flash glass err" role="alert"><b>Please fix:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+    {% block body %}{% endblock %}
+  </main>
+</div>
+<script>
+// Show elements marked data-when="radioName=value" only when that radio is chosen.
+function syncWhen() {
+  document.querySelectorAll('[data-when]').forEach(el => {
+    const [name, value] = el.dataset.when.split('=');
+    const picked = document.querySelector(`[name="${name}"]:checked`);
+    el.hidden = !(picked && value.split('|').includes(picked.value));
+  });
+}
+document.addEventListener('change', syncWhen);
+syncWhen();
+
+// Multi-step forms: <form data-wizard> with .step sections and an ol.stepper.
+document.querySelectorAll('[data-wizard]').forEach(form => {
+  const steps = [...form.querySelectorAll('.step')], dots = [...form.querySelectorAll('.stepper li')];
+  const prev = form.querySelector('[data-prev]'), next = form.querySelector('[data-next]'), finish = form.querySelector('[data-finish]');
+  let i = 0;
+  const show = (n, focus = true) => {
+    i = Math.max(0, Math.min(n, steps.length - 1));
+    steps.forEach((s, k) => s.hidden = k !== i);
+    dots.forEach((d, k) => { d.classList.toggle('active', k === i); d.classList.toggle('done', k < i); });
+    prev.style.visibility = i === 0 ? 'hidden' : 'visible';
+    next.hidden = i === steps.length - 1; finish.hidden = i !== steps.length - 1;
+    form.dispatchEvent(new CustomEvent('step', { detail: steps[i] }));
+    if (focus) steps[i].querySelector('h2')?.focus();
+  };
+  const valid = () => { const bad = [...steps[i].querySelectorAll('input,select,textarea')].find(el => !el.closest('[hidden]') && !el.checkValidity()); if (bad) bad.reportValidity(); return !bad; };
+  next.onclick = () => valid() && show(i + 1);
+  prev.onclick = () => show(i - 1);
+  dots.forEach((d, k) => d.querySelector('button').onclick = () => show(k));
+  form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && i < steps.length - 1) { e.preventDefault(); next.click(); } });
+  show(Number(new URLSearchParams(location.search).get('step') || 1) - 1, false);
+});
+
+// Buttons with data-test="/api/..." post the form there and show the answer in data-out.
+document.querySelectorAll('[data-test]').forEach(btn => btn.onclick = async () => {
+  const out = document.querySelector(btn.dataset.out);
+  out.className = 'result'; out.textContent = 'Working…'; btn.disabled = true;
+  try {
+    const res = await (await fetch(btn.dataset.test, { method: 'POST', body: new FormData(btn.form) })).json();
+    out.textContent = res.message; out.classList.add(res.ok ? 'ok' : 'bad');
+    if (res.models && btn.dataset.list) document.querySelector(btn.dataset.list).replaceChildren(...res.models.map(m => Object.assign(document.createElement('option'), { value: m })));
+  } catch (e) { out.textContent = String(e); out.classList.add('bad'); }
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>

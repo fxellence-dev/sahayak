@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block body %}
+{% set icons = {"Gmail": "📮", "Outlook / Microsoft 365": "📘", "iCloud": "☁️", "Yahoo": "💜", "mail.com": "✉️"} %}
+{% set d = draft or {} %}
+{% set preset = d.imap_host if d.imap_host in email_providers else ('other' if d.imap_host else 'imap.gmail.com') %}
+<div class="page-head">
+  <div><h1>Mail accounts</h1><p class="sub">Every mailbox the agent checks. Each one is read-only: nothing is marked as read or deleted.</p></div>
+</div>
+
+<div class="panel glass">
+  <h2>Connected ({{ s.accounts | length }})</h2>
+  {% if s.accounts %}
+  <div class="acct-grid">
+    {% for a in s.accounts %}
+    {% set label = email_providers.get(a.imap_host, a.imap_host) %}
+    {% set paused = not a.get('enabled', True) %}
+    <article class="acct glass" style="{{ 'opacity:.6' if paused }}">
+      <div class="row" style="justify-content:space-between; flex-wrap:nowrap">
+        <div class="row" style="flex-wrap:nowrap; min-width:0">
+          <span class="acct-ico" aria-hidden="true">{{ icons.get(label, '📬') }}</span>
+          <div style="min-width:0"><b class="acct-addr" title="{{ a.imap_user }}">{{ a.imap_user }}</b>
+            <div class="muted small">{{ label }} · folder {{ a.mailbox }}</div></div>
+        </div>
+        {% if paused %}<span class="pill">Paused</span>
+        {% elif a._last_error %}<span class="pill error">Error</span>
+        {% elif a._last_check %}<span class="pill ok">Working</span>
+        {% else %}<span class="pill p3">Not checked yet</span>{% endif %}
+      </div>
+      <p class="muted small" style="margin:12px 0 0">
+        {% if a._last_check %}Last checked {{ a._last_check[:16].replace('T', ' ') }}{% else %}Will be checked on the next run{% endif %}</p>
+      {% if a._last_error %}<div class="result bad small">{{ a._last_error }}</div>{% endif %}
+      <div class="row" style="margin-top:14px">
+        <form method="post" action="/accounts/{{ a.id }}/test"><button class="btn small">Test</button></form>
+        <form method="post" action="/accounts/{{ a.id }}/toggle"><button class="btn small">{{ 'Resume' if paused else 'Pause' }}</button></form>
+        <form method="post" action="/accounts/{{ a.id }}/delete" onsubmit="return confirm('Remove {{ a.imap_user }}? Its saved password is deleted too.')">
+          <button class="btn small danger">Remove</button></form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No mailbox connected yet. Add one below.</p>
+  {% endif %}
+</div>
+
+<form method="post" action="/accounts" class="glass panel" data-wizard id="add-account">
+  <h2>Add an account</h2>
+  <p class="sub" style="margin-top:-8px">Adding an address that is already listed updates its password or folder instead of adding it twice.</p>
+  <ol class="stepper">
+    {% for label in ["Provider", "Sign in"] %}<li><button type="button">{{ label }}</button></li>{% endfor %}
+  </ol>
+
+  <section class="step">
+    <h2 tabindex="-1">Where is this mailbox?</h2>
+    <div class="choices" role="radiogroup" aria-label="Email provider">
+      {% for host, label in email_providers.items() %}
+      <label class="choice"><input type="radio" name="imap_preset" value="{{ host }}" {{ 'checked' if preset == host }}>
+        <span class="ico" aria-hidden="true">{{ icons[label] }}</span><b>{{ label }}</b><span>{{ host }}</span></label>
+      {% endfor %}
+      <label class="choice"><input type="radio" name="imap_preset" value="other" {{ 'checked' if preset == 'other' }}>
+        <span class="ico" aria-hidden="true">🛠️</span><b>Other</b><span>Any IMAP server</span></label>
+    </div>
+    <div data-when="imap_preset=other">
+      <label class="field" for="imap_host_custom">IMAP server <span class="hint">· SSL on port 993</span></label>
+      <input type="text" id="imap_host_custom" name="imap_host_custom" value="{{ d.imap_host if preset == 'other' }}" placeholder="imap.example.com">
+    </div>
+  </section>
+
+  <section class="step" hidden>
+    <h2 tabindex="-1">Sign in</h2>
+    <p class="sub">Use an <b>app password</b>, not your normal password. It only works for mail and you can revoke it any time.</p>
+    <div class="callout" data-when="imap_preset=imap.gmail.com">
+      <b>Gmail:</b> turn on 2-Step Verification, then open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>,
+      create a password named “Sahayak” and paste the 16 letters below.</div>
+    <div class="callout warn" data-when="imap_preset=outlook.office365.com">
+      <b>Outlook:</b> Microsoft has been turning off password sign-in for IMAP. If the test fails, the account needs OAuth sign-in, which this agent does not support yet.</div>
+    <div class="callout" data-when="imap_preset=imap.mail.me.com">
+      <b>iCloud:</b> <a href="https://account.apple.com" target="_blank" rel="noopener">account.apple.com</a> → Sign-In and Security → App-Specific Passwords.
+      Use your iCloud email address (…@icloud.com) below.</div>
+    <div class="callout" data-when="imap_preset=imap.mail.yahoo.com">
+      <b>Yahoo:</b> Account Info → Account Security → Generate app password.</div>
+    <div class="callout warn" data-when="imap_preset=imap.mail.com">
+      <b>mail.com:</b> in webmail, Settings → POP3 &amp; IMAP → tick “Enable access via POP3 and IMAP” (may need a Premium plan).
+      If you use two-factor sign-in, create a password under profile icon → Security Options → Application-specific passwords.</div>
+    <div class="grid2">
+      <div><label class="field" for="imap_user">Email address</label>
+        <input type="email" id="imap_user" name="imap_user" value="{{ d.imap_user or '' }}" placeholder="you@example.com" autocomplete="off" required></div>
+      <div><label class="field" for="imap_password">App password <span class="hint">· stored in the macOS Keychain</span></label>
+        <input type="password" id="imap_password" name="imap_password" autocomplete="off" placeholder="Leave blank to keep a saved one"></div>
+    </div>
+    <label class="field" for="mailbox">Folder to watch <span class="hint">· usually INBOX</span></label>
+    <input type="text" id="mailbox" name="mailbox" value="{{ d.mailbox or 'INBOX' }}" required>
+    <div class="row" style="margin-top:16px"><button type="button" class="btn" data-test="/api/test-account" data-out="#acct-out">Test connection</button></div>
+    <div class="result" id="acct-out" role="status"></div>
+  </section>
+
+  <div class="wizard-nav">
+    <button type="button" class="btn ghost" data-prev>← Back</button>
+    <span>
+      <button type="button" class="btn primary" data-next>Continue →</button>
+      <button type="submit" class="btn primary" data-finish hidden>Connect account</button>
+    </span>
+  </div>
+</form>
+
+<style>
+  .acct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .acct { padding: 18px; border-radius: 16px; }
+  .acct-ico { font-size: 22px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.08); flex: none; }
+  .acct-addr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+{% if draft %}<script>document.querySelector('#add-account .stepper li:nth-child(2) button').click()</script>{% endif %}
+{% endblock %}

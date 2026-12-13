@@ -1,0 +1,25 @@
+[project]
+name = "mailagent"
+version = "0.1.0"
+description = "Sahayak: a private personal assistant for email, reminders, money and calendar, with a local or cloud LLM"
+requires-python = ">=3.11"
+dependencies = [
+    "certifi",
+    "fastapi",
+    "httpx",
+    "jinja2",
+    "keyring",
+    "litellm",
+    "pypdf>=7.3.1",
+    "python-dateutil>=2.9.0.post0",
+    "python-multipart",
+    "recurring-ical-events>=3.10.3",
+    "slack-bolt>=1.31.0",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

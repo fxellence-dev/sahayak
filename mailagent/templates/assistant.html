@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block body %}
+{% set d = draft or {} %}
+{% macro when(i) %}{% set due = due_of(i) %}{% set rel = relative(due, now) %}
+  <b>{{ fmt_when(due, i.kind) }}</b><div class="small {{ 'overdue' if 'overdue' in rel else 'muted' }}">{{ rel }}</div>{% endmacro %}
+{% macro kind(i) %}<span class="type k-{{ i.kind }}">{{ KINDS[i.kind][0] }}</span>{% endmacro %}
+
+<div class="page-head">
+  <div><h1>Assistant</h1>
+    <p class="sub">Reminders, bills, renewals and appointments Narada keeps track of, and the facts it remembers.
+      Ask Narada in Slack, or add them here.</p></div>
+</div>
+
+<div class="stats">
+  <div class="stat glass"><div class="n">{{ counts.all }}</div><div class="l">Open items</div></div>
+  <div class="stat glass"><div class="n">{{ overdue }}</div><div class="l">Overdue</div></div>
+  <div class="stat glass"><div class="n">{{ bills_30 or '–' }}</div><div class="l">Bills due in the next 30 days</div></div>
+  <div class="stat glass"><div class="n">{{ suggested | length }}</div><div class="l">Found in email, to confirm</div></div>
+</div>
+
+<div class="panel glass" id="calendar">
+  <h2>📅 Calendar &amp; morning brief</h2>
+  <div class="grid2">
+    <div>
+      <h3>Next 7 days</h3>
+      {% if not cal_connected %}
+        <p class="muted small">Not connected yet. Sign in with Google below, or paste your Google Calendar's secret address to see events here, in the morning brief, and to ask Narada “what's on tomorrow?”.</p>
+      {% elif cal_error %}
+        <div class="callout warn">Couldn't read your calendar: {{ cal_error }}</div>
+      {% elif not cal_days %}
+        <p class="muted">Nothing on your calendar this week.</p>
+      {% else %}
+        {% for day, evs in cal_days %}
+        <div class="cal-day"><b>{{ day.strftime('%a %d %b') }}</b>{% if day == now.date() %} <span class="pill ok">today</span>{% endif %}
+          <ul>{% for e in evs %}<li><span class="cal-time">{{ 'All day' if e.all_day else e.start.strftime('%H:%M') + ('–' + e.end.strftime('%H:%M') if e.end > e.start else '') }}</span>
+            {{ e.title }}{% if e.location %} <span class="muted small">· {{ e.location[:60] }}</span>{% endif %}</li>{% endfor %}</ul></div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <div>
+      <form method="post" action="/assistant/calendar">
+        <label class="field" for="ics_url">Google Calendar secret address
+          {% if cal_link %}<span class="pill ok">connected</span>{% elif gcal_write %}<span class="muted small">· optional: Google sign-in already reads your events</span>{% endif %}</label>
+        <input type="password" id="ics_url" name="ics_url" autocomplete="off"
+               placeholder="{{ 'Saved. Paste a new one to replace it' if cal_link else 'https://calendar.google.com/calendar/ical/…/basic.ics' }}">
+        <details><summary>Where do I find it?</summary>
+          <ol class="small muted">
+            <li>Open <b>calendar.google.com</b> on a computer → ⚙️ <b>Settings</b>.</li>
+            <li>Under “Settings for my calendars”, click your calendar.</li>
+            <li>Scroll to <b>Integrate calendar</b> → copy <b>Secret address in iCal format</b>.</li>
+          </ol>
+          <p class="small muted">Anyone with this address can read your calendar, so it is kept in the macOS Keychain. It is read-only: Narada cannot change your calendar.</p>
+        </details>
+        <label class="field" for="brief_time">Morning brief time <span class="hint">· in your Narada DM; empty = off</span></label>
+        <input type="text" id="brief_time" name="brief_time" value="{{ s.brief_time }}" placeholder="08:00">
+        <p class="small muted">Today's events, overdue items, what's due this week, then the email digest. It replaces the email digest at the same time.</p>
+        <div class="row">
+          <button class="btn primary">Save</button>
+          {% if cal_link %}<button class="btn ghost danger" formaction="/assistant/calendar/remove" formnovalidate
+                  onclick="return confirm('Disconnect your calendar?')">Disconnect calendar</button>{% endif %}
+        </div>
+      </form>
+      <form method="post" action="/assistant/google" style="margin-top:16px">
+        <h3>Add appointments to Google Calendar {% if gcal_write %}<span class="pill ok">connected</span>{% endif %}</h3>
+        {% if gcal_write %}
+          <p class="small muted">Appointments you add, move or track go straight into your calendar. Undo or Delete removes the event too.</p>
+          <button class="btn ghost danger" formaction="/assistant/google/remove"
+                  onclick="return confirm('Stop Narada adding events to Google Calendar?')">Disconnect</button>
+        {% else %}
+          <p class="small muted">Optional. Without it, appointments get an “Add to Google Calendar” button you tap to save.</p>
+          <label class="field" for="client_id">Client ID</label>
+          <input type="text" id="client_id" name="client_id" autocomplete="off"
+                 placeholder="{{ 'Saved. Paste a new one to replace it' if google_client else '…apps.googleusercontent.com' }}">
+          <label class="field" for="client_secret">Client secret</label>
+          <input type="password" id="client_secret" name="client_secret" autocomplete="off"
+                 placeholder="{{ 'Saved' if google_client else 'GOCSPX-…' }}">
+          <details><summary>How do I get these? (about 10 minutes, once)</summary>
+            <ol class="small muted">
+              <li>Open <b>console.cloud.google.com</b>, signed in with the Google account whose calendar you use. Create a project, e.g. “Sahayak”.</li>
+              <li><b>APIs &amp; Services → Library</b> → search <b>Google Calendar API</b> → <b>Enable</b>.</li>
+              <li><b>Google Auth Platform</b> (OAuth consent screen) → Get started: app name “Sahayak”, your email, audience <b>External</b>.</li>
+              <li><b>Audience</b> → <b>Publish app</b>. While it is in “Testing”, Google signs Narada out every 7 days.</li>
+              <li><b>Clients → Create client</b> → type <b>Web application</b> → under Authorized redirect URIs add exactly:<br><code>{{ google_redirect }}</code></li>
+              <li>Copy the <b>Client ID</b> and <b>Client secret</b> here and press Connect.</li>
+              <li>Google warns “Google hasn't verified this app”: it's your own app, so click <b>Advanced → Go to Sahayak</b>, then <b>Continue</b>.</li>
+            </ol>
+            <p class="small muted">Narada only gets permission to manage events: not your calendar settings or sharing. The secret and sign-in are kept in the macOS Keychain.</p>
+          </details>
+          <div class="row"><button class="btn primary">Connect Google Calendar</button></div>
+        {% endif %}
+      </form>
+      <form method="post" action="/assistant/brief" style="margin-top:12px">
+        <button class="btn" {{ 'disabled' if not narada_ok }}>☀️ Send brief now</button>
+        {% if not narada_ok %}<span class="muted small">Narada isn't connected to Slack.</span>{% endif %}
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if suggested %}
+<div class="panel glass">
+  <h2>📥 Found in your email</h2>
+  <p class="sub" style="margin:-8px 0 12px">Confirm to get reminders. Narada also asks in Slack. “Always” and “Never” apply to future emails from that company.</p>
+  <table>
+    <thead><tr><th>What</th><th>Due</th><th>Amount</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for i in suggested %}
+      <tr>
+        <td>{{ kind(i) }} <b>{{ i.title }}</b><div class="muted small">{{ i.provider }}</div></td>
+        <td>{{ when(i) }}</td>
+        <td>{{ i.amount or '–' }}</td>
+        <td class="row" style="justify-content:flex-end">
+          <form method="post" action="/assistant/items/{{ i.id }}/track"><button class="btn small primary">Track</button></form>
+          <form method="post" action="/assistant/items/{{ i.id }}/track_always"><button class="btn small">Always track {{ i.provider }}</button></form>
+          <form method="post" action="/assistant/items/{{ i.id }}/dismiss"><button class="btn small ghost">Not this one</button></form>
+          <form method="post" action="/assistant/items/{{ i.id }}/never"><button class="btn small danger">Never</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="panel glass">
+  <h2>Open items</h2>
+  <nav class="tabs" aria-label="Filter by kind">
+    <a class="tab" href="{{ url_with(kind=None) }}" {% if view == 'all' %}aria-current="page"{% endif %}>All <span class="count">{{ counts.all }}</span></a>
+    {% for k in KINDS %}
+    <a class="tab k-{{ k }}" href="{{ url_with(kind=k) }}" {% if view == k %}aria-current="page"{% endif %}>{{ KINDS[k][0] }}s <span class="count">{{ counts[k] }}</span></a>
+    {% endfor %}
+  </nav>
+  {% if items %}
+  <table>
+    <thead><tr><th>What</th><th>Due</th><th>Amount</th><th>Repeats</th><th>Next reminder</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr>
+        <td>{{ kind(i) }} <b>{{ i.title }}</b>{% if i.provider %}<div class="muted small">{{ i.provider }}</div>{% endif %}</td>
+        <td>{{ when(i) }}</td>
+        <td>{{ i.amount or '–' }}</td>
+        <td>{{ i.recur or '–' }}</td>
+        <td class="small">{% if i.id in next_fire %}{{ fmt_when(next_fire[i.id], 'reminder') }}{% else %}<span class="muted">none left</span>{% endif %}</td>
+        <td class="row" style="justify-content:flex-end;flex-wrap:nowrap">
+          {% if i.kind == 'appointment' %}{% if i.gcal_id %}<span class="pill ok">📅 in calendar</span>{% else %}<a class="btn small ghost" href="{{ gcal_link(i) }}" target="_blank" rel="noopener">📅 Add to Google Calendar</a>{% endif %}{% endif %}
+          <form method="post" action="/assistant/items/{{ i.id }}/done"><button class="btn small">✅ {{ KINDS[i.kind][2] }}</button></form>
+          <form method="post" action="/assistant/items/{{ i.id }}/delete" onsubmit="return confirm('Delete “{{ i.title }}” and its reminders?')"><button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nothing here yet. Add one below, or tell Narada in Slack: “car insurance renews 15 March”.</p>
+  {% endif %}
+  {% if done %}
+  <details><summary>Recently done ({{ done | length }})</summary>
+    <ul class="small muted">{% for i in done %}<li>{{ KINDS[i.kind][0] }}: {{ i.title }} · {{ fmt_when(due_of(i), i.kind) }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</div>
+
+<div class="panel glass" id="replies">
+  <h2>✉️ Replies</h2>
+  <p class="sub" style="margin:-8px 0 12px">Ask Narada “reply to Priya saying Thursday works”. It drafts the reply in Slack and sends only after you tap Send.</p>
+  {% if replies %}
+  <table>
+    <thead><tr><th>To</th><th>Reply</th><th>Status</th><th>When</th></tr></thead>
+    <tbody>
+    {% for r in replies %}
+      <tr>
+        <td>{{ r.to }}<div class="muted small">from {{ r['from'] }}</div></td>
+        <td><b>{{ r.subject }}</b><div class="muted small" style="white-space:pre-line">{{ r.body[:240] }}{{ '…' if r.body|length > 240 }}</div></td>
+        <td><span class="pill {{ {'sent': 'ok', 'failed': 'error'}.get(r.status, '') }}">{{ {'proposed': 'waiting for you'}.get(r.status, r.status) }}</span>
+          {% if r.status == 'failed' %}<div class="small muted">{{ r.result }}</div>{% endif %}</td>
+        <td class="small muted">{{ (r.done or r.created)[:16].replace('T', ' ') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">No replies yet.</p>{% endif %}
+</div>
+
+<form method="post" action="/assistant/items" class="glass panel">
+  <h2>Add an item</h2>
+  <div class="choices" role="radiogroup" aria-label="What is it">
+    {% for k, desc in [("bill", "Something to pay by a date"), ("renewal", "Insurance, MOT, passport, subscription"),
+                       ("appointment", "A visit at a set time"), ("reminder", "Anything else")] %}
+    <label class="choice"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if d.get('kind', 'bill') == k }}><b>{{ KINDS[k][0] }}</b><span>{{ desc }}</span></label>
+    {% endfor %}
+  </div>
+  <div class="grid2">
+    <div><label class="field" for="title">Name</label>
+      <input type="text" id="title" name="title" value="{{ d.get('title', '') }}" placeholder="e.g. HSBC credit card" required></div>
+    <div><label class="field" for="amount">Amount <span class="hint">· optional</span></label>
+      <input type="text" id="amount" name="amount" value="{{ d.get('amount', '') }}" placeholder="e.g. £412.50"></div>
+    <div><label class="field" for="date">Due date</label>
+      <input type="date" id="date" name="date" value="{{ d.get('date', '') }}" required></div>
+    <div><label class="field" for="time">Time <span class="hint">· optional; reminders and appointments</span></label>
+      <input type="time" id="time" name="time" value="{{ d.get('time', '') }}"></div>
+    <div><label class="field" for="recur">Repeats</label>
+      <select id="recur" name="recur">
+        <option value="">Doesn't repeat</option>
+        {% for r in RECUR %}<option value="{{ r }}" {{ 'selected' if d.get('recur') == r }}>{{ r | capitalize }}</option>{% endfor %}
+      </select></div>
+    <div><label class="field" for="lead_days">Remind me, days before <span class="hint">· bills and renewals; blank = {{ s.lead_days | join(', ') }}</span></label>
+      <input type="text" id="lead_days" name="lead_days" value="{{ d.get('lead_days', '') }}" placeholder="{{ s.lead_days | join(', ') }}"></div>
+  </div>
+  <div class="row" style="margin-top:18px"><button class="btn primary">Add</button></div>
+</form>
+
+<div class="panel glass" id="memory">
+  <h2>🧠 What Narada remembers</h2>
+  <p class="sub" style="margin:-8px 0 12px">Facts you asked it to keep (“remember my car reg is AB12 CDE”). Full card numbers are cut to the last 4 digits.</p>
+  <form method="post" action="/assistant/memory" class="row" style="margin-bottom:12px">
+    <input type="text" name="text" aria-label="New fact" placeholder="e.g. Car insurance policy number is AV123456" style="flex:1">
+    <button class="btn">Remember</button>
+  </form>
+  {% if facts %}
+  <table><tbody>
+    {% for f in facts %}
+    <tr><td>{{ f.text }}<div class="muted small">{{ f.created[:10] }}</div></td>
+      <td style="text-align:right"><form method="post" action="/assistant/memory/{{ f.id }}/delete"><button class="btn small danger">Forget</button></form></td></tr>
+    {% endfor %}
+  </tbody></table>
+  {% else %}<p class="empty">Nothing remembered yet.</p>{% endif %}
+</div>
+
+<div class="panel glass" id="providers">
+  <h2>Companies</h2>
+  <div class="grid2">
+    {% for key, label, help in [("track_always", "✅ Always track", "Bills and renewals from these are tracked without asking."),
+                                ("track_never", "🚫 Never suggest", "Bills and renewals from these are ignored.")] %}
+    <div><h3>{{ label }}</h3><p class="muted small">{{ help }}</p>
+      {% for p in s[key] %}
+      <form method="post" action="/assistant/providers/{{ key }}/remove" class="row" style="margin:6px 0">
+        <span class="pill">{{ p }}</span><input type="hidden" name="name" value="{{ p }}"><button class="btn small ghost">Remove</button>
+      </form>
+      {% else %}<p class="muted small">None yet. Use the buttons on a suggestion.</p>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .k-bill { --t: #fb923c; } .k-renewal { --t: #60a5fa; } .k-appointment { --t: #34d399; } .k-reminder { --t: #c084fc; }
+  .tab.k-bill::before, .tab.k-renewal::before, .tab.k-appointment::before, .tab.k-reminder::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
+  .overdue { color: var(--bad); font-weight: 600; }
+  .cal-day { margin: 0 0 10px; } .cal-day ul { margin: 4px 0 0; padding-left: 0; list-style: none; }
+  .cal-day li { padding: 3px 0; } .cal-time { display: inline-block; min-width: 96px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=date], input[type=time] { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--stroke); color: var(--text); background: rgba(0,0,0,.25); font: inherit; }
+</style>
+{% endblock %}

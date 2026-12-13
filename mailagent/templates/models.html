@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Models</h1><p class="sub">Local models in Ollama, what is loaded right now, and a playground to try any model.</p></div>
+  <a class="btn" href="/setup?step=2">Change the agent's model</a>
+</div>
+{% if error %}<div class="callout warn" role="alert">{{ error }}</div>{% endif %}
+
+<div class="panel glass">
+  <h2>Loaded in memory</h2>
+  <table>
+    <thead><tr><th>Model</th><th>Size</th><th>On GPU</th><th>Context</th><th>Unloads at</th></tr></thead>
+    <tbody>
+    {% for m in loaded %}
+      <tr><td><span class="dot on"></span>{{ m.name }}</td><td>{{ m.size | gb }}</td><td>{{ m.size_vram | gb }}</td>
+        <td>{{ m.context_length or '' }}</td><td class="muted">{{ (m.expires_at or '')[11:19] }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">Nothing loaded. Ollama loads a model on first use.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel glass">
+  <h2>Installed</h2>
+  <table>
+    <thead><tr><th>Model</th><th>Size</th><th>Parameters</th><th>Quantization</th><th>Modified</th></tr></thead>
+    <tbody>
+    {% for m in installed %}
+      <tr><td>{{ m.name }}{% if s.model == 'ollama_chat/' ~ m.name %} <span class="pill ok">in use</span>{% endif %}</td>
+        <td>{{ m.size | gb }}</td><td>{{ m.details.parameter_size }}</td><td class="muted">{{ m.details.quantization_level }}</td><td class="muted">{{ m.modified_at[:10] }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">None found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel glass">
+  <h2>Playground</h2>
+  <form method="post" action="/models/test">
+    <label class="field" for="model">Model <span class="hint">· local, <code>anthropic/…</code> or <code>openai/…</code> (keys from Setup)</span></label>
+    <input type="text" id="model" name="model" list="model-list" value="{{ test.model if test else s.model }}">
+    <datalist id="model-list">
+      {% for m in installed %}<option value="ollama_chat/{{ m.name }}">{% endfor %}
+      {% for m in claude_models %}<option value="anthropic/{{ m }}">{% endfor %}
+    </datalist>
+    <label class="field" for="prompt">Prompt</label>
+    <textarea id="prompt" name="prompt" rows="4">{{ test.prompt if test else 'Summarize in one sentence: the quarterly review moved to Friday 3pm, bring the budget numbers.' }}</textarea>
+    <div class="row" style="margin-top:14px"><button class="btn primary">Run</button></div>
+  </form>
+  {% if test %}
+    {% if test.error %}<div class="result bad" role="alert">{{ test.error }}</div>{% endif %}
+    {% if test.output %}<pre>{{ test.output }}</pre>{% endif %}
+    {% if test.latency_ms is defined %}<p class="muted small">{{ (test.latency_ms / 1000) | round(1) }} s{% if test.tokens %} · {{ test.tokens }} tokens{% endif %}</p>{% endif %}
+  {% endif %}
+</div>
+
+<div class="panel glass"><h2>Ollama server log <span class="hint">· last 200 lines</span></h2><pre>{{ log }}</pre></div>
+{% endblock %}

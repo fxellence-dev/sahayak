@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Narada</h1><p class="sub">Your email assistant in Slack. Send it a direct message like “any email from HSBC in the last 2 hours?”</p></div>
+</div>
+
+<div class="panel glass narada-status">
+  <div class="row" style="justify-content:space-between">
+    <div class="row">
+      <span class="logo-n" aria-hidden="true">🪷</span>
+      <div><b>Slack connection</b>
+        <div class="muted small" role="status">{{ narada.detail }}</div></div>
+    </div>
+    <span class="pill {{ 'ok' if narada.state == 'connected' else 'error' if narada.state == 'error' else 'p3' if narada.state == 'connecting' else '' }}">
+      {{ {'connected': 'Online', 'error': 'Error', 'connecting': 'Connecting', 'off': 'Not set up'}[narada.state] }}</span>
+  </div>
+</div>
+
+<form class="panel glass" onsubmit="return false">
+  <h2>Try Narada here</h2>
+  <p class="sub" style="margin-top:-8px">Same answers as in Slack, without Slack. It searches your connected mailboxes live.</p>
+  <div class="row" style="flex-wrap:nowrap">
+    <input type="text" name="question" aria-label="Question for Narada" placeholder="e.g. Is there an email from HSBC in the last 2 hours?">
+    <button type="button" class="btn primary" style="white-space:nowrap" data-test="/api/narada-ask" data-out="#ask-out">Ask</button>
+  </div>
+  <div class="result answer" id="ask-out" role="status"></div>
+</form>
+
+<form method="post" action="/narada" class="glass panel" data-wizard>
+  <h2>Connect Narada to Slack</h2>
+  <ol class="stepper">
+    {% for label in ["Create the app", "Tokens", "Who can ask"] %}<li><button type="button">{{ label }}</button></li>{% endfor %}
+  </ol>
+
+  <section class="step">
+    <h2 tabindex="-1">Create the Narada app in Slack</h2>
+    <p class="sub">Takes about two minutes. Narada connects out to Slack, so this Mac needs no public address.</p>
+    <div class="callout">
+      1. Open <a href="https://api.slack.com/apps?new_app=1" target="_blank" rel="noopener">api.slack.com/apps</a> → <b>Create New App</b> → <b>From a manifest</b> → pick your workspace.<br>
+      2. Choose <b>YAML</b>, replace everything with the text below, then <b>Next</b> → <b>Create</b>.<br>
+      3. Click <b>Install to Workspace</b> → <b>Allow</b>.</div>
+    <label class="field" for="manifest">App manifest</label>
+    <textarea id="manifest" rows="14" readonly>{{ manifest }}</textarea>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('manifest').value); this.textContent='Copied ✓'">Copy manifest</button>
+    </div>
+  </section>
+
+  <section class="step" hidden>
+    <h2 tabindex="-1">Copy two tokens from the app</h2>
+    <p class="sub">Both are stored in the macOS Keychain.</p>
+    <label class="field" for="slack_bot_token">Bot token <span class="hint">· {{ 'saved, leave blank to keep' if secret_set.slack_bot_token else 'starts with xoxb-' }}</span></label>
+    <input type="password" id="slack_bot_token" name="slack_bot_token" autocomplete="off" placeholder="xoxb-…">
+    <div class="hint" style="margin-top:6px">In the app: <b>OAuth &amp; Permissions</b> → Bot User OAuth Token.</div>
+    <label class="field" for="slack_app_token">App token <span class="hint">· {{ 'saved, leave blank to keep' if secret_set.slack_app_token else 'starts with xapp-' }}</span></label>
+    <input type="password" id="slack_app_token" name="slack_app_token" autocomplete="off" placeholder="xapp-…">
+    <div class="hint" style="margin-top:6px">In the app: <b>Basic Information</b> → App-Level Tokens → <b>Generate Token and Scopes</b> → name it “narada”, add the scope <code>connections:write</code> → Generate.</div>
+  </section>
+
+  <section class="step" hidden>
+    <h2 tabindex="-1">Who may ask about your mail?</h2>
+    <p class="sub">Narada only answers these people, and only in direct messages, never in channels.</p>
+    <div class="callout">Your member ID: in Slack click your profile picture → <b>Profile</b> → <b>⋯</b> → <b>Copy member ID</b>.
+      If someone else messages Narada, it replies with their ID so you can add them here.</div>
+    <label class="field" for="narada_users">Slack member IDs <span class="hint">· separated by spaces</span></label>
+    <input type="text" id="narada_users" name="narada_users" value="{{ s.narada_users }}" placeholder="U012AB3CD4" required>
+  </section>
+
+  <div class="wizard-nav">
+    <button type="button" class="btn ghost" data-prev>← Back</button>
+    <span>
+      <button type="button" class="btn primary" data-next>Continue →</button>
+      <button type="submit" class="btn primary" data-finish hidden>Save and connect</button>
+    </span>
+  </div>
+</form>
+
+<style>
+  .logo-n { font-size: 26px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(139,123,255,.35), rgba(61,214,245,.25)); border: 1px solid var(--stroke); }
+  .result.answer { white-space: pre-wrap; line-height: 1.6; }
+</style>
+{% endblock %}

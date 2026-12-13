@@ -1,0 +1,20 @@
+<table>
+  <thead><tr><th>#</th><th>Started</th><th>What</th><th>Status</th><th>Fetched</th><th>Processed</th></tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr>
+      <td><a href="/runs/{{ r.id }}">#{{ r.id }}</a></td>
+      <td style="white-space:nowrap">{{ r.started.replace('T', ' ')[:16] }}</td>
+      <td>{% if r.trigger.startswith('narada') %}🪷 Narada{% if 'web' in r.trigger %} (web){% endif %}
+            <div class="muted small">“{{ (r.log or '').split('\n')[0].split('Question: ', 1)[-1][:90] }}”</div>
+          {% elif 'digest' in r.trigger %}🗞️ {{ r.trigger | capitalize }}
+          {% elif r.trigger == 'alert bundle' %}🔔 Alert bundle
+          {% else %}📬 Mail check <span class="muted">· {{ r.trigger }}</span>{% endif %}</td>
+      <td><span class="pill {{ 'error' if r.status == 'error' else 'ok' if r.status == 'ok' else 'p3' }}">{{ r.status }}</span></td>
+      <td>{{ r.fetched }}</td><td>{{ r.processed }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="empty">No runs match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <div><p><a href="/">← Home</a></p>
+    <h1>Run #{{ run.id }} <span class="pill {{ 'error' if run.status == 'error' else 'ok' if run.status == 'ok' else '' }}">{{ run.status }}</span></h1>
+    <p class="sub">{{ run.trigger }} · started {{ run.started.replace('T', ' ') }}{% if run.finished %} · finished {{ run.finished[11:] }}{% endif %}
+      · fetched {{ run.fetched }} · processed {{ run.processed }}</p></div>
+</div>
+<div class="panel glass"><h2>Log</h2><pre>{{ run.log or '(still running, or nothing logged)' }}</pre></div>
+{% if emails %}<div class="panel glass"><h2>Emails</h2>{% include "_emails.html" %}</div>{% endif %}
+{% endblock %}

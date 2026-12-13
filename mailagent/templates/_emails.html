@@ -1,0 +1,61 @@
+{# Email list with type colours and bulk actions. Needs `emails`; optional `view`. #}
+<form method="post" action="/emails/bulk" id="bulk-form">
+  <input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+  {% if emails %}
+  <div class="bulk" role="group" aria-label="Actions for selected emails">
+    <span class="muted small" id="picked">Select emails to:</span>
+    {% if view == 'ignored' %}
+      <button class="btn small" name="action" value="restore">Restore</button>
+    {% else %}
+      <button class="btn small" name="action" value="dismiss" title="Hide from this list and the digest">Dismiss</button>
+      <button class="btn small danger" name="action" value="ignore_sender" title="Hide them and skip this sender in future checks"
+              onclick="return confirm('Ignore these senders from now on? Their future emails will be skipped.')">Ignore sender</button>
+      <button class="btn small danger" name="action" value="ignore_domain" title="Hide them and skip the whole company domain in future checks"
+              onclick="return confirm('Ignore everyone at these domains from now on?')">Ignore domain</button>
+    {% endif %}
+  </div>
+  {% endif %}
+  <table>
+    <thead><tr>
+      <th style="width:28px">{% if emails %}<input type="checkbox" class="pick" aria-label="Select all" onclick="document.querySelectorAll('#bulk-form input[name=ids]').forEach(c => c.checked = this.checked); pickCount()">{% endif %}</th>
+      <th>Type</th><th>Email</th><th>Summary</th><th>Slack</th></tr></thead>
+    <tbody>
+    {% for e in emails %}
+      {% set k = etype(e) %}
+      <tr class="mail t-{{ k }}">
+        <td><input type="checkbox" class="pick" name="ids" value="{{ e.id }}" aria-label="Select {{ e.subject or 'email' }}" onchange="pickCount()"></td>
+        <td>{% if e.error %}<span class="pill error">Failed</span>{% else %}<span class="type">{{ TYPES[k][0] }}</span>{% endif %}
+          {% if e.priority %}<div class="muted small" style="margin-top:6px">Priority {{ e.priority }}</div>{% endif %}</td>
+        <td style="min-width:220px"><b>{{ e.subject or '(no subject)' }}</b>
+          <div class="muted small">{{ e.sender }}</div>
+          {% if accounts | length > 1 and e.account in accounts %}<div class="small" style="color:#c4bcff">📥 {{ accounts[e.account].imap_user }}</div>{% endif %}<div class="muted small">{{ e.created[:16].replace('T', ' ') }}</div></td>
+        <td>
+          {% if e.error %}<span class="muted">{{ e.error }}</span>{% else %}{{ e.summary }}{% endif %}
+          {% set actions = e.actions | fromjson %}{% set replies = e.replies | fromjson %}
+          {% if actions or replies %}
+          <details><summary>{{ actions | length }} action{{ '' if actions | length == 1 else 's' }} · {{ replies | length }} reply draft{{ '' if replies | length == 1 else 's' }}</summary>
+            {% if actions %}<ul>{% for a in actions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+            {% for r in replies %}<pre>{{ r }}</pre>{% endfor %}
+          </details>
+          {% endif %}
+          {% if e.model %}<div class="muted small">{{ e.model }}{% if e.latency_ms %} · {{ (e.latency_ms / 1000) | round(1) }} s{% endif %}{% if e.tokens %} · {{ e.tokens }} tokens{% endif %}</div>{% endif %}
+        </td>
+        <td>{% if e.hidden %}<span class="pill">Ignored</span>
+          {% elif e.alerted %}<span class="pill p5">Alert sent</span>
+          {% elif e.alert_due %}<span class="pill p3">Alert queued</span>
+          {% elif e.digested %}<span class="pill ok">In digest</span>
+          {% else %}<span class="muted small">Next digest</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">{{ 'Nothing ignored.' if view == 'ignored' else 'No emails here yet.' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</form>
+<script>
+function pickCount() {
+  const n = document.querySelectorAll('#bulk-form input[name=ids]:checked').length;
+  const el = document.getElementById('picked');
+  if (el) el.textContent = n ? `${n} selected:` : 'Select emails to:';
+}
+</script>

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Email</h1><p class="sub">What Sahayak did with your mail today: every email read, sorted and summarised.</p></div>
+  <div class="row">
+    <form method="post" action="/digest"><button class="btn">Send digest now</button></form>
+    <form method="post" action="/run"><button class="btn primary">Check mail now</button></form>
+  </div>
+</div>
+
+{% if not s.accounts %}
+<div class="callout warn">No mailbox connected. <a href="/accounts">Add an email account</a> to start.</div>
+{% elif not s.enabled %}
+<div class="callout warn">The agent is paused. <a href="/setup">Finish setup</a> and turn on “Check my mail automatically”.</div>
+{% endif %}
+
+<section class="panel glass" aria-labelledby="live-title">
+  <div class="row" style="justify-content:space-between; margin-bottom:14px">
+    <h2 id="live-title" style="margin:0"><span class="live-dot" aria-hidden="true"></span>Live agents</h2>
+    <span class="muted small" id="live-updated" aria-live="off">Connecting…</span>
+  </div>
+  <div class="live-grid">
+    <article class="live-card glass" id="lv-checker">
+      <div class="live-head"><span class="live-ico" aria-hidden="true">📬</span><div><b>Mail checker</b><div class="muted small" data-f="sub"></div></div>
+        <span class="pill" data-f="pill">…</span></div>
+      <div class="live-big" data-f="big"></div>
+      <div class="muted small" data-f="detail"></div>
+      <pre class="live-log" data-f="log" hidden></pre>
+    </article>
+    <article class="live-card glass" id="lv-narada">
+      <div class="live-head"><span class="live-ico" aria-hidden="true">🪷</span><div><b>Narada</b><div class="muted small">Slack assistant</div></div>
+        <span class="pill" data-f="pill">…</span></div>
+      <div class="live-big" data-f="big"></div>
+      <div class="muted small" data-f="detail"></div>
+    </article>
+    <article class="live-card glass" id="lv-slack">
+      <div class="live-head"><span class="live-ico" aria-hidden="true">🗞️</span><div><b>Slack delivery</b><div class="muted small" data-f="sub"></div></div>
+        <span class="pill" data-f="pill">…</span></div>
+      <div class="live-big" data-f="big"></div>
+      <div class="muted small" data-f="detail"></div>
+    </article>
+  </div>
+</section>
+
+<div class="stats">
+  <div class="stat glass"><div class="n">{{ stats.total }}</div><div class="l">Emails analysed today</div></div>
+  <div class="stat glass"><div class="n">{{ stats.alerts }}</div><div class="l">Instant alerts today</div></div>
+  <div class="stat glass"><div class="n">{{ waiting }}</div><div class="l">Waiting for the digest</div></div>
+  <div class="stat glass"><div class="n">{{ stats.failed }}</div><div class="l">Failed today</div></div>
+</div>
+
+<div class="panel glass">
+  <div class="row" style="justify-content:space-between; margin-bottom:14px">
+    <h2 style="margin:0">Recent email</h2>
+    {% if view in TYPES %}
+    <form method="post" action="/types/{{ view }}/mute">
+      {% if view in s.muted_types %}
+        <button class="btn small">Muted · show {{ TYPES[view][0] | lower }} again</button>
+      {% else %}
+        <button class="btn small danger" onclick="return confirm('Hide all {{ TYPES[view][0] | lower }} emails now and in future, and never send them to Slack?')">Mute {{ TYPES[view][0] | lower }}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </div>
+  <form method="get" action="/email" class="search row" role="search">
+    {% if view != 'all' %}<input type="hidden" name="type" value="{{ view }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Search subject, sender or summary…" aria-label="Search emails">
+    {% if s.accounts | length > 1 %}
+    <select name="account" aria-label="Mailbox" onchange="this.form.submit()">
+      <option value="">All mailboxes</option>
+      {% for a in s.accounts %}<option value="{{ a.id }}" {{ 'selected' if acct == a.id }}>{{ a.imap_user }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button class="btn">Search</button>
+    {% if q or acct %}<a class="btn ghost" href="{{ url_with(q=None, account=None, page=None) }}">Clear</a>{% endif %}
+  </form>
+  <nav class="tabs" aria-label="Filter by type">
+    <a class="tab" href="{{ url_with(type=None, page=None) }}" {% if view == 'all' %}aria-current="page"{% endif %}>All <span class="count">{{ counts.all }}</span></a>
+    {% for k, (label, _) in TYPES.items() %}
+    <a class="tab t-{{ k }}" href="{{ url_with(type=k, page=None) }}" {% if view == k %}aria-current="page"{% endif %}>{{ label }}
+      <span class="count">{{ counts[k] }}</span>{% if k in s.muted_types %}<span class="hint">muted</span>{% endif %}</a>
+    {% endfor %}
+    <a class="tab" href="{{ url_with(type='ignored', page=None) }}" {% if view == 'ignored' %}aria-current="page"{% endif %}>Ignored <span class="count">{{ counts.ignored }}</span></a>
+  </nav>
+  {% if q or acct %}<p class="muted small">{{ total }} email{{ '' if total == 1 else 's' }} match{{ 'es' if total == 1 else '' }}{% if q %} “{{ q }}”{% endif %}{% if acct in accounts %} in {{ accounts[acct].imap_user }}{% endif %}</p>{% endif %}
+  {% include "_emails.html" %}
+  {% if total %}<p class="muted small" style="margin:10px 0 0">Showing {{ first }}–{{ first + emails | length - 1 }} of {{ total }}</p>{% endif %}
+  {% include "_pager.html" %}
+</div>
+
+<div class="panel glass">
+  <div class="row" style="justify-content:space-between; margin-bottom:6px">
+    <h2 style="margin:0">Latest runs</h2>
+    <a class="btn small" href="/runs">All runs and filters →</a>
+  </div>
+  {% include "_runs.html" %}
+</div>
+<style>
+  .search { margin-bottom: 14px; flex-wrap: nowrap; }
+  .search input[type=search] { flex: 1; }
+  .search select { width: auto; max-width: 260px; }
+  .pager { justify-content: center; margin-top: 14px; }
+  .live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .live-card { padding: 18px; border-radius: 16px; }
+  .live-head { display: flex; align-items: center; gap: 12px; }
+  .live-head .pill { margin-left: auto; }
+  .live-ico { font-size: 20px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,.08); flex: none; }
+  .live-big { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 14px 0 4px; font-variant-numeric: tabular-nums; }
+  .live-log { margin: 10px 0 0; max-height: 5.5em; font-size: 11.5px; }
+  .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 10px; vertical-align: middle; animation: pulse 2s infinite; }
+  .live-dot.stale { background: var(--bad); animation: none; }
+  .pill.busy { background: rgba(251,191,36,.18); color: #fcd34d; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.6); } 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  @media (prefers-reduced-motion: reduce) { .live-dot, .pill.busy { animation: none; } }
+</style>
+<script>
+(() => {
+  let data = null, lastFinished = null, fetchedAt = 0;
+  const $ = (card, f) => document.querySelector(`#${card} [data-f="${f}"]`);
+  const set = (card, f, text) => { const el = $(card, f); if (el) el.textContent = text; };
+  const pill = (card, text, cls) => { const el = $(card, 'pill'); el.textContent = text; el.className = 'pill ' + (cls || ''); };
+  const until = ts => {
+    if (!ts) return null;
+    const s = Math.max(0, Math.round(ts - Date.now() / 1000));
+    if (s < 60) return s ? `in ${s}s` : 'now';
+    const m = Math.floor(s / 60), h = Math.floor(m / 60);
+    return h ? `in ${h}h ${m % 60}m` : `in ${m}m ${String(s % 60).padStart(2, '0')}s`;
+  };
+  const ago = iso => {
+    if (!iso) return 'never';
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : iso.slice(0, 16).replace('T', ' ');
+  };
+  const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  function render() {
+    if (!data) return;
+    // mail checker
+    const lr = data.last_run, log = $('lv-checker', 'log');
+    set('lv-checker', 'sub', `${data.accounts} mailbox${data.accounts === 1 ? '' : 'es'}`);
+    if (data.checking) {
+      pill('lv-checker', 'Checking now', 'busy');
+      set('lv-checker', 'big', 'Reading mail…');
+      log.hidden = false; log.textContent = data.current_lines.join('\n');
+    } else {
+      log.hidden = true;
+      if (!data.enabled) { pill('lv-checker', 'Paused', ''); set('lv-checker', 'big', 'Schedule off'); }
+      else if (data.account_errors.length) { pill('lv-checker', 'Needs attention', 'error'); set('lv-checker', 'big', `Next check ${until(data.next_check) || 'soon'}`); }
+      else { pill('lv-checker', 'Waiting', 'ok'); set('lv-checker', 'big', `Next check ${until(data.next_check) || 'soon'}`); }
+    }
+    set('lv-checker', 'detail', data.account_errors.length ? `Problem with ${data.account_errors.join(', ')} · see Accounts`
+      : lr ? `Last run ${ago(lr.finished)} · ${lr.fetched} fetched · ${lr.processed} analysed · ${lr.status}` : 'No runs yet');
+    // narada
+    const n = data.narada;
+    if (n.answering) { pill('lv-narada', 'Answering', 'busy'); set('lv-narada', 'big', 'Searching mail…'); set('lv-narada', 'detail', `“${n.answering}”`); }
+    else {
+      const map = { connected: ['Online', 'ok'], connecting: ['Connecting', 'p3'], error: ['Error', 'error'], off: ['Offline', ''] };
+      const [label, cls] = map[n.state] || ['Offline', ''];
+      pill('lv-narada', label, cls);
+      set('lv-narada', 'big', n.state === 'connected' ? 'Listening in Slack' : n.state === 'error' ? 'Not connected' : 'Not set up');
+      set('lv-narada', 'detail', n.last_question ? `Last asked ${ago(n.last_asked)}: “${n.last_question}”` : n.detail);
+    }
+    // slack delivery
+    set('lv-slack', 'sub', data.alert_mode === 'bundled' ? 'Alerts bundled' : 'Alerts sent instantly');
+    if (!data.enabled) { pill('lv-slack', 'Paused', ''); set('lv-slack', 'big', '—'); set('lv-slack', 'detail', 'Turn on the schedule in Setup'); }
+    else {
+      pill('lv-slack', 'Scheduled', 'ok');
+      set('lv-slack', 'big', data.next_digest ? `Digest ${until(data.next_digest)}` : 'No digest times');
+      set('lv-slack', 'detail', (data.next_digest ? `at ${clock(data.next_digest)}` : '') +
+        (data.next_bundle ? ` · next alert bundle ${until(data.next_bundle)}` : ''));
+    }
+    const age = Math.round((Date.now() - fetchedAt) / 1000);
+    document.getElementById('live-updated').textContent = age > 15 ? 'Connection lost, retrying…' : `Updated ${age}s ago`;
+    document.querySelector('.live-dot').classList.toggle('stale', age > 15);
+  }
+
+  async function poll() {
+    try {
+      data = await (await fetch('/api/live', { cache: 'no-store' })).json();
+      fetchedAt = Date.now();
+      // A run just finished: refresh the lists, unless you are in the middle of selecting emails.
+      if (lastFinished !== null && data.last_finished_id !== lastFinished && !document.querySelector('#bulk-form input[name=ids]:checked')) location.reload();
+      lastFinished = data.last_finished_id;
+    } catch (e) { /* shown as "connection lost" */ }
+    render();
+  }
+  poll(); setInterval(poll, 4000); setInterval(render, 1000);
+})();
+</script>
+{% endblock %}

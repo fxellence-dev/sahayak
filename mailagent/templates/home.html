@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+  .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin: 6px 0 22px; }
+  .askbox { display: flex; gap: 8px; min-width: min(460px, 100%); }
+  .askbox input { flex: 1; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .key { display: flex; gap: 12px; padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.05);
+    border: 1px solid var(--stroke); border-left: 4px solid var(--tone); color: var(--text); }
+  .key:hover { background: rgba(255,255,255,.09); text-decoration: none; }
+  .key .ico { font-size: 22px; line-height: 1.2; } .key b { display: block; margin-bottom: 2px; }
+  .key span { color: var(--muted); font-size: 13.5px; }
+  .tone-bad { --tone: var(--bad); } .tone-warn { --tone: var(--warn); } .tone-info { --tone: var(--accent-2); } .tone-good { --tone: var(--ok); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 22px; }
+  .tile { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .tile h3 { margin: 0; font-size: 14px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .tile .big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .tile .lines { font-size: 13.5px; color: var(--muted); display: grid; gap: 3px; }
+  .tile .lines b { color: var(--text); font-weight: 600; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .list li { display: flex; gap: 12px; align-items: baseline; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .list li:last-child { border-bottom: 0; }
+  .list .when { flex: none; width: 108px; font-size: 13px; color: var(--muted); }
+  .list .what { flex: 1; min-width: 0; } .list .what small { display: block; color: var(--muted); }
+  .list .amt { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .list .what small.clamp { -webkit-line-clamp: 2; display: -webkit-box; }
+  .late { color: #fda4af !important; }
+  .ai-sum { padding: 12px 14px; border-radius: 12px; background: rgba(139,123,255,.12); border: 1px solid rgba(139,123,255,.3); margin-bottom: 12px; }
+  .setup { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .setup a { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04);
+    border: 1px solid var(--stroke); color: var(--text); font-size: 13.5px; }
+  .setup a:hover { text-decoration: none; background: rgba(255,255,255,.08); }
+  .setup small { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+</style>
+
+<div class="hello">
+  <div><h1>Good {{ 'morning' if now.hour < 12 else 'afternoon' if now.hour < 18 else 'evening' }}</h1>
+    <p class="sub">{{ now.strftime('%A %d %B') }} · everything your agent is looking after, in one place.</p></div>
+  <form class="askbox" method="get" action="/ask" role="search">
+    <input type="text" name="q" placeholder="Ask Narada anything…" aria-label="Ask Narada">
+    <button class="btn primary">Ask</button>
+  </form>
+</div>
+
+<section class="panel glass" aria-labelledby="key-title">
+  <h2 id="key-title">⚡ Needs your attention</h2>
+  {% if key %}
+  <div class="keys">
+    {% for k in key %}
+    <a class="key tone-{{ k.tone }}" href="{{ k.link }}"><span class="ico" aria-hidden="true">{{ k.icon }}</span>
+      <div><b>{{ k.title }}</b><span class="clamp" title="{{ k.detail }}">{{ k.detail }}</span></div></a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted" style="margin:0">✅ Nothing needs you right now.</p>{% endif %}
+</section>
+
+<div class="tiles">
+  <a class="tile glass" href="/email" style="color:inherit;text-decoration:none">
+    <h3>📬 Email <span>today</span></h3>
+    <div class="big">{{ today.total }}</div>
+    <div class="lines">
+      <div><b>{{ attention_count }}</b> urgent or to act on (3 days)</div>
+      <div><b>{{ today.alerts }}</b> sent to Slack today · <b>{{ waiting }}</b> for the digest</div>
+      <div>Last check: {% if last_check %}{{ last_check.started[11:16] }} {{ '✓' if last_check.status == 'ok' else '⚠️ ' ~ last_check.status }}{% else %}never{% endif %}</div>
+    </div>
+  </a>
+  <a class="tile glass" href="/assistant" style="color:inherit;text-decoration:none">
+    <h3>🔔 Reminders <span>{{ items | length }} open</span></h3>
+    <div class="big">{{ this_week | length }} <span class="muted small" style="font-size:14px;font-weight:500">this week</span></div>
+    <div class="lines">
+      <div {% if overdue %}class="late"{% endif %}><b {% if overdue %}class="late"{% endif %}>{{ overdue | length }}</b> overdue</div>
+      {% if this_week %}<div>Next: <b>{{ this_week[0].title }}</b> {{ relative(due_of(this_week[0]), now) }}</div>{% endif %}
+    </div>
+  </a>
+  <a class="tile glass" href="/money" style="color:inherit;text-decoration:none">
+    <h3>💷 Money <span>regular a month</span></h3>
+    {% if o %}
+    <div class="big">{{ fmt(o.per_month) }}</div>
+    <div class="lines">
+      <div><b>{{ fmt(o.card_total) }}</b> owed on cards</div>
+      {% if cash is not none %}<div><b>{{ fmt(cash) }}</b> in HSBC (last statement)</div>{% endif %}
+      {% set next_pay = o.coming | first %}{% if next_pay %}<div>Next: <b>{{ next_pay.name }}</b> {{ fmt(next_pay.amount) }} on {{ next_pay.date.strftime('%a %d %b') }}</div>{% endif %}
+    </div>
+    {% else %}<div class="big">–</div><div class="lines">Add bank statements to see your money.</div>{% endif %}
+  </a>
+  <a class="tile glass" href="/assistant" style="color:inherit;text-decoration:none">
+    <h3>📅 Calendar <span>next 3 days</span></h3>
+    <div class="big">{{ evs | length }}</div>
+    <div class="lines">
+      {% for e in evs[:3] %}<div><b>{{ e.start.strftime('%a') }} {{ 'all day' if e.all_day else e.start.strftime('%H:%M') }}</b> {{ e.title }}</div>
+      {% else %}<div>Nothing booked.</div>{% endfor %}
+    </div>
+  </a>
+</div>
+
+<div class="two">
+  <section class="panel glass">
+    <div class="row" style="justify-content:space-between"><h2>🗓️ Coming up this week</h2><a class="small" href="/assistant">All reminders →</a></div>
+    <ul class="list">
+      {% for i in overdue + this_week %}
+      <li><span class="when {{ 'late' if i in overdue }}">{{ relative(due_of(i), now) }}</span>
+        <span class="what">{{ icon.get(i.kind, '🔔') }} {{ i.title }}<small>{{ due_of(i).strftime('%a %d %b') }}{{ due_of(i).strftime(' %H:%M') if i.kind in ('appointment', 'reminder') }}</small></span>
+        <span class="amt">{{ i.amount if i.amount and i.amount|length < 14 }}</span></li>
+      {% else %}<li class="muted">Nothing due in the next 7 days.</li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel glass">
+    <div class="row" style="justify-content:space-between"><h2>📨 Emails to deal with</h2><a class="small" href="/email?type=action">All emails →</a></div>
+    <ul class="list">
+      {% for e in attention %}
+      <li><span class="when">{{ TYPES[etype(e)][0] }}</span>
+        <span class="what"><b>{{ e.subject or '(no subject)' }}</b><small class="clamp">{{ e.sender.split('<')[0].strip() }} · {{ e.summary or '' }}</small></span></li>
+      {% else %}<li class="muted">Nothing urgent or to act on in the last 3 days.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+<section class="panel glass">
+  <div class="row" style="justify-content:space-between"><h2>🧠 Money insights</h2><a class="small" href="/money#review">Full AI review →</a></div>
+  {% if ai %}
+    {% if ai.summary %}<div class="ai-sum">{{ ai.summary }}</div>{% endif %}
+    <div class="keys">
+      {% for i in ai.insights[:4] %}
+      <a class="key tone-{{ {'high': 'bad', 'medium': 'warn', 'low': 'info'}[i.severity] }}" href="/money#review">
+        <div><b>{{ i.title }}</b><span>{{ i.detail | truncate(220) }}{% if i.saving %} · <b style="display:inline;color:#6ee7b7">save about {{ fmt(i.saving) }} a year</b>{% endif %}</span></div></a>
+      {% endfor %}
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Reviewed {{ ai.at[:16].replace('T', ' ') }} with {{ ai.model.split('/', 1)[1] }}.</p>
+  {% elif o %}<p class="muted">No AI review yet. <a href="/money#review">Run one on the Money page</a>: it points out unusual charges, avoidable fees and price rises.</p>
+  {% else %}<p class="muted">Add bank and card statements on the <a href="/money">Money page</a> to get insights.</p>{% endif %}
+</section>
+
+<section class="panel glass">
+  <h2>⚙️ What's set up</h2>
+  <div class="setup">
+    {% for label, ok, detail, link in setup %}
+    <a href="{{ link }}"><span aria-hidden="true">{{ '🟢' if ok else '⚪️' }}</span><div><b>{{ label }}</b><small title="{{ detail }}">{{ detail }}</small></div></a>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

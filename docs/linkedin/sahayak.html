@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sahayak · Drawing set</title>
+<style>
+  @page { size: 1080px 1350px; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :root {
+    --paper: #F3EEE3; --paper-2: #FAF7F0; --ink: #1F1E1C; --ink-2: #3F3B35; --muted: #6E675C; --faint: #A39A8B;
+    --clay: #C96442; --clay-tint: #F1DCCF; --sage: #6F7F55; --sage-tint: #E2E6D3; --sky: #4F7BA6; --sky-tint: #DCE5EE;
+    --serif: "Charter", "Iowan Old Style", Georgia, serif;
+    --sans: "Avenir Next", "Helvetica Neue", Helvetica, sans-serif;
+    --mono: "SF Mono", "SFMono-Regular", Menlo, monospace;
+  }
+  body { margin: 0; background: #ddd; }
+  .page {
+    width: 1080px; height: 1350px; position: relative; overflow: hidden; break-after: page; color: var(--ink);
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(rgba(31,30,28,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(31,30,28,.045) 1px, transparent 1px),
+      linear-gradient(rgba(31,30,28,.085) 1px, transparent 1px), linear-gradient(90deg, rgba(31,30,28,.085) 1px, transparent 1px);
+    background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    background-position: 36px 36px;
+    font-family: var(--sans);
+  }
+  .frame { position: absolute; inset: 36px; border: 2.5px solid var(--ink); pointer-events: none; }
+  .frame::after { content: ""; position: absolute; inset: 7px; border: 1px solid var(--ink); }
+  /* corner registration marks */
+  .frame::before { content: ""; position: absolute; inset: -22px; background:
+    linear-gradient(var(--ink),var(--ink)) 0 22px/14px 1.5px no-repeat, linear-gradient(var(--ink),var(--ink)) 22px 0/1.5px 14px no-repeat,
+    linear-gradient(var(--ink),var(--ink)) 100% 22px/14px 1.5px no-repeat, linear-gradient(var(--ink),var(--ink)) calc(100% - 22px) 0/1.5px 14px no-repeat,
+    linear-gradient(var(--ink),var(--ink)) 0 calc(100% - 22px)/14px 1.5px no-repeat, linear-gradient(var(--ink),var(--ink)) 22px 100%/1.5px 14px no-repeat,
+    linear-gradient(var(--ink),var(--ink)) 100% calc(100% - 22px)/14px 1.5px no-repeat, linear-gradient(var(--ink),var(--ink)) calc(100% - 22px) 100%/1.5px 14px no-repeat; }
+  .content { position: absolute; left: 76px; right: 76px; top: 78px; bottom: 140px; }
+  .tb { position: absolute; left: 43px; right: 43px; bottom: 43px; height: 74px; border-top: 2px solid var(--ink);
+    display: grid; grid-template-columns: 1.25fr 2.6fr .9fr .8fr .9fr; background: var(--paper-2); }
+  .tb > div { padding: 11px 16px; border-left: 1px solid var(--ink); display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .tb > div:first-child { border-left: 0; }
+  .tb small { font: 600 10.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .tb b { font: 600 19px/1.1 var(--sans); letter-spacing: .01em; }
+  .tb .brand b { font: 700 21px/1 var(--serif); letter-spacing: .02em; }
+  .tb .no b { font: 600 19px/1 var(--mono); color: var(--clay); }
+
+  .kicker { font: 600 15px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--clay); display: flex; gap: 14px; align-items: center; }
+  .kicker::after { content: ""; flex: 1; height: 1.5px; background: var(--ink); opacity: .35; }
+  h1 { font: 400 66px/1.04 var(--serif); letter-spacing: -.015em; margin: 18px 0 16px; }
+  h1 em { font-style: italic; color: var(--clay); }
+  .lede { font: 400 25px/1.42 var(--sans); color: var(--ink-2); margin: 0; max-width: 900px; }
+  .mono { font-family: var(--mono); }
+  .tag { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .code { font: 500 19px/1.5 var(--mono); background: var(--ink); color: #F3EEE3; padding: 14px 18px; border-radius: 4px; white-space: pre; }
+  .code .c { color: #B9AE9B; }
+  .code .p { color: #E8A385; }
+
+  /* svg text */
+  svg { display: block; overflow: visible; }
+  svg text { font-family: var(--sans); fill: var(--ink); }
+  .s-lbl { font: 600 19px var(--sans); }
+  .s-lbl-l { font: 600 24px var(--sans); }
+  .s-sub { font: 500 12.5px var(--mono); letter-spacing: .1em; fill: var(--muted); }
+  .s-tiny { font: 600 11px var(--mono); letter-spacing: .16em; fill: var(--muted); }
+  .s-ser { font: 400 30px var(--serif); }
+  .s-clay { fill: var(--clay) !important; }
+  .box { fill: var(--paper-2); stroke: var(--ink); stroke-width: 2; }
+  .box-c { fill: var(--clay-tint); stroke: var(--ink); stroke-width: 2; }
+  .box-s { fill: var(--sage-tint); stroke: var(--ink); stroke-width: 2; }
+  .box-k { fill: var(--sky-tint); stroke: var(--ink); stroke-width: 2; }
+  .ln { stroke: var(--ink); stroke-width: 2; fill: none; }
+  .ln-t { stroke: var(--ink); stroke-width: 1.2; fill: none; }
+  .ln-d { stroke: var(--ink); stroke-width: 2; fill: none; stroke-dasharray: 7 6; }
+  .ln-c { stroke: var(--clay); stroke-width: 2.5; fill: none; }
+  .key { fill: var(--paper-2); stroke: var(--clay); stroke-width: 2; }
+  .key-t { font: 700 15px var(--mono); fill: var(--clay); }
+
+  /* lists */
+  .spec { display: grid; gap: 0; border-top: 2px solid var(--ink); }
+  .spec .r { display: grid; grid-template-columns: 92px 1fr; gap: 22px; padding: 19px 0; border-bottom: 1px solid rgba(31,30,28,.35); align-items: baseline; }
+  .spec .r .id { font: 700 17px var(--mono); color: var(--clay); letter-spacing: .08em; }
+  .spec .r b { font: 600 25px/1.25 var(--sans); display: block; }
+  .spec .r span { font: 400 20.5px/1.45 var(--sans); color: var(--ink-2); display: block; margin-top: 4px; }
+
+  .steps { position: relative; display: grid; gap: 22px; padding-left: 74px; }
+  .steps::before { content: ""; position: absolute; left: 25px; top: 20px; bottom: 30px; width: 2px; background: var(--ink); }
+  .step { position: relative; }
+  .step .n { position: absolute; left: -74px; top: -2px; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--clay);
+    background: var(--paper-2); display: grid; place-items: center; font: 700 17px var(--mono); color: var(--clay); }
+  .step h3 { font: 400 31px/1.15 var(--serif); margin: 4px 0 6px; }
+  .step p { font: 400 20px/1.45 var(--sans); color: var(--ink-2); margin: 0; }
+  .step .chip { display: inline-block; margin-top: 9px; font: 600 13px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+    border: 1.5px solid var(--ink); padding: 5px 9px; background: var(--paper-2); }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+  .panel { border: 2px solid var(--ink); background: var(--paper-2); padding: 24px 26px; position: relative; }
+  .panel h3 { font: 400 32px/1.1 var(--serif); margin: 6px 0 14px; }
+  .panel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; }
+  .panel li { font: 400 20px/1.4 var(--sans); color: var(--ink-2); padding-left: 26px; position: relative; }
+  .panel li::before { content: ""; position: absolute; left: 0; top: 11px; width: 12px; height: 2px; background: var(--clay); }
+  .hatch-bg { background-image: repeating-linear-gradient(45deg, rgba(31,30,28,.13) 0 1.5px, transparent 1.5px 9px); }
+
+  table.sched { width: 100%; border-collapse: collapse; border-top: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); }
+  table.sched th { font: 600 12.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); text-align: left;
+    padding: 12px 10px; border-bottom: 1.5px solid var(--ink); }
+  table.sched td { font: 400 20px/1.35 var(--sans); padding: 14px 10px; border-bottom: 1px solid rgba(31,30,28,.3); vertical-align: top; color: var(--ink-2); }
+  table.sched td:first-child { font: 700 15px var(--mono); color: var(--clay); letter-spacing: .06em; width: 70px; }
+  table.sched td b { color: var(--ink); font-weight: 600; }
+
+  .quote { font: 400 italic 42px/1.25 var(--serif); }
+  .stamp { position: absolute; border: 3px solid var(--clay); color: var(--clay); font: 700 16px/1.2 var(--mono); letter-spacing: .18em;
+    text-transform: uppercase; padding: 10px 16px; transform: rotate(-6deg); text-align: center; background: rgba(250,247,240,.6); }
+</style>
+</head>
+<body>
+<!-- shared drawing symbols -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="arr" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1.5 L10.5 6 L1 10.5 Z" fill="#1F1E1C"/></marker>
+    <marker id="arr-c" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M1 1.5 L10.5 6 L1 10.5 Z" fill="#C96442"/></marker>
+    <marker id="tick" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="14" markerHeight="14" orient="auto">
+      <path d="M2 10 L10 2" stroke="#1F1E1C" stroke-width="1.6"/></marker>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#FAF7F0"/><line x1="0" y1="0" x2="0" y2="9" stroke="#1F1E1C" stroke-width="1.4" opacity=".5"/></pattern>
+    <pattern id="hatch-c" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#F1DCCF"/><line x1="0" y1="0" x2="0" y2="9" stroke="#C96442" stroke-width="1.6" opacity=".7"/></pattern>
+    <pattern id="earth" width="14" height="14" patternUnits="userSpaceOnUse">
+      <rect width="14" height="14" fill="#F3EEE3"/><path d="M0 14 L14 0" stroke="#1F1E1C" stroke-width="1" opacity=".45"/>
+      <circle cx="4" cy="4" r="1.1" fill="#1F1E1C" opacity=".4"/></pattern>
+  </defs>
+</svg>
+
+<!-- ============ 01 COVER ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">Drawing set A · Personal AI infrastructure · Rev 1.0</div>
+    <h1 style="font-size:150px;line-height:.95;margin:34px 0 8px">Sahayak</h1>
+    <div style="font:400 30px/1 var(--serif);color:var(--clay);margin-bottom:22px">सहायक &nbsp;·&nbsp; <em>“helper”</em></div>
+    <p class="lede" style="font-size:29px;max-width:820px">A private AI assistant for email, money, reminders and calendar, built to live entirely on one Mac.</p>
+
+    <svg width="928" height="650" viewBox="0 0 928 650" style="margin-top:70px">
+      <!-- ground -->
+      <rect x="40" y="590" width="600" height="40" fill="url(#earth)"/>
+      <line class="ln" x1="20" y1="590" x2="660" y2="590" style="stroke-width:3"/>
+      <!-- foundation -->
+      <rect x="110" y="510" width="460" height="80" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="2.5"/>
+      <rect x="196" y="530" width="288" height="40" fill="#FAF7F0" stroke="#1F1E1C" stroke-width="1.5"/>
+      <text class="s-sub" x="340" y="556" text-anchor="middle" style="fill:#1F1E1C;font-weight:700">LOCAL MODEL · OLLAMA · QWEN 3.5</text>
+      <!-- level 0 -->
+      <rect x="120" y="420" width="440" height="90" fill="url(#hatch)" stroke="#1F1E1C" stroke-width="2.5"/>
+      <rect x="196" y="445" width="288" height="40" fill="#FAF7F0" stroke="#1F1E1C" stroke-width="1.5"/>
+      <text class="s-sub" x="340" y="471" text-anchor="middle" style="fill:#1F1E1C;font-weight:700">VAULT · SQLITE + KEYCHAIN</text>
+      <!-- level 1 -->
+      <rect class="box" x="120" y="320" width="220" height="100"/><rect class="box" x="340" y="320" width="220" height="100"/>
+      <text class="s-lbl-l" x="230" y="366" text-anchor="middle">Email</text><text class="s-sub" x="230" y="392" text-anchor="middle">READ-ONLY IMAP</text>
+      <text class="s-lbl-l" x="450" y="366" text-anchor="middle">Money</text><text class="s-sub" x="450" y="392" text-anchor="middle">STATEMENT PDFs</text>
+      <!-- level 2 -->
+      <rect class="box" x="120" y="220" width="220" height="100"/><rect class="box" x="340" y="220" width="220" height="100"/>
+      <text class="s-lbl-l" x="230" y="266" text-anchor="middle">Reminders</text><text class="s-sub" x="230" y="292" text-anchor="middle">14 · 7 · 3 DAYS</text>
+      <text class="s-lbl-l" x="450" y="266" text-anchor="middle">Calendar</text><text class="s-sub" x="450" y="292" text-anchor="middle">GOOGLE</text>
+      <!-- roof -->
+      <path d="M96 220 L340 84 L584 220 Z" fill="#F1DCCF" stroke="#1F1E1C" stroke-width="2.5"/>
+      <text class="s-ser" x="340" y="178" text-anchor="middle" style="font-size:34px">Narada</text>
+      <text class="s-sub" x="340" y="203" text-anchor="middle">ASK · BRIEF · REPLIES</text>
+      <!-- antenna to Slack -->
+      <line class="ln" x1="340" y1="84" x2="340" y2="30"/><circle cx="340" cy="24" r="6" fill="#C96442"/>
+      <path class="ln-t" d="M322 14 A26 26 0 0 1 358 14"/><path class="ln-t" d="M310 4 A42 42 0 0 1 370 4"/>
+      <!-- left dimension -->
+      <line class="ln-t" x1="54" y1="84" x2="54" y2="590" marker-start="url(#tick)" marker-end="url(#tick)"/>
+      <line class="ln-t" x1="44" y1="84" x2="90" y2="84" opacity=".5"/>
+      <text class="s-tiny" transform="translate(42 337) rotate(-90)" text-anchor="middle">ONE MAC · 127.0.0.1 · NOTHING LEAVES BY DEFAULT</text>
+      <!-- keynotes -->
+      <g>
+        <line class="ln-t" x1="584" y1="160" x2="672" y2="160"/><circle class="key" cx="690" cy="160" r="17"/><text class="key-t" x="690" y="165" text-anchor="middle">1</text>
+        <text class="s-lbl" x="718" y="158">The assistant</text><text class="s-sub" x="718" y="180">SLACK DM + IN-APP CHAT</text>
+        <line class="ln-t" x1="560" y1="270" x2="672" y2="270"/><circle class="key" cx="690" cy="270" r="17"/><text class="key-t" x="690" y="275" text-anchor="middle">2</text>
+        <text class="s-lbl" x="718" y="268">What's coming</text><text class="s-sub" x="718" y="290">BILLS · RENEWALS · EVENTS</text>
+        <line class="ln-t" x1="560" y1="370" x2="672" y2="370"/><circle class="key" cx="690" cy="370" r="17"/><text class="key-t" x="690" y="375" text-anchor="middle">3</text>
+        <text class="s-lbl" x="718" y="368">What came in</text><text class="s-sub" x="718" y="390">MAIL + STATEMENTS</text>
+        <line class="ln-t" x1="560" y1="465" x2="672" y2="465"/><circle class="key" cx="690" cy="465" r="17"/><text class="key-t" x="690" y="470" text-anchor="middle">4</text>
+        <text class="s-lbl" x="718" y="463">Secrets stay put</text><text class="s-sub" x="718" y="485">DATABASE + KEYCHAIN</text>
+        <line class="ln-t" x1="570" y1="550" x2="672" y2="550"/><circle class="key" cx="690" cy="550" r="17"/><text class="key-t" x="690" y="555" text-anchor="middle">5</text>
+        <text class="s-lbl" x="718" y="548">Thinks offline</text><text class="s-sub" x="718" y="570">LOCAL LLM, CLOUD OPTIONAL</text>
+      </g>
+    </svg>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Cover · Building section</b></div>
+    <div class="no"><small>Sheet</small><b>A-00</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>01 / 14</b></div></div>
+</section>
+
+<!-- ============ 02 BRIEF ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">01 · The brief</div>
+    <h1>Life admin arrives in three places. <em>Nobody reads all three.</em></h1>
+    <p class="lede">The inbox, the bank statement and the calendar each hold part of the picture: a renewal email, the direct debit that
+      follows it, the appointment it books. Sahayak reads all three, joins them up, and tells you what actually needs you.
+      Your data stays on your own machine while it does that.</p>
+    <div class="spec" style="margin-top:40px">
+      <div class="r"><span class="id">R-01</span><div><b>Read every email, change nothing</b><span>Summarise, sort and alert. Never mark as read, move or delete.</span></div></div>
+      <div class="r"><span class="id">R-02</span><div><b>Never miss a bill, renewal or appointment</b><span>Found in email or statements, reminded 14, 7 and 3 days ahead.</span></div></div>
+      <div class="r"><span class="id">R-03</span><div><b>Show where the money goes, and what's odd</b><span>Subscriptions, price rises, card interest, duplicates, fees.</span></div></div>
+      <div class="r"><span class="id">R-04</span><div><b>Answer questions in plain words</b><span>“When is my card due and how much actually leaves the bank?”</span></div></div>
+      <div class="r"><span class="id">R-05</span><div><b>Run on a local model</b><span>Private and free by default. Cloud models only if you opt in.</span></div></div>
+      <div class="r"><span class="id">R-06</span><div><b>Nothing happens without you</b><span>It never pays. Replies wait for your Send. Buttons, not autopilot.</span></div></div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Design brief · Requirements</b></div>
+    <div class="no"><small>Sheet</small><b>A-01</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>02 / 14</b></div></div>
+</section>
+
+<!-- ============ 03 SITE PLAN / ARCHITECTURE ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">02 · Site plan</div>
+    <h1>One building, <em>one address</em>: 127.0.0.1</h1>
+    <svg width="928" height="900" viewBox="0 0 928 900" style="margin-top:20px">
+      <text class="s-tiny" x="95" y="30" text-anchor="middle">INPUTS</text>
+      <text class="s-tiny" x="464" y="30" text-anchor="middle">THE BUILDING · ONE MAC · PORT 8765</text>
+      <text class="s-tiny" x="833" y="30" text-anchor="middle">OUTPUTS</text>
+      <!-- inputs -->
+      <g>
+        <rect class="box" x="0" y="70" width="190" height="92"/><text class="s-lbl" x="16" y="106">Mailboxes</text><text class="s-sub" x="16" y="132">IMAP · READ-ONLY</text>
+        <rect class="box" x="0" y="190" width="190" height="92"/><text class="s-lbl" x="16" y="226">Statements</text><text class="s-sub" x="16" y="252">PDF · 4 UK BANKS</text>
+        <rect class="box" x="0" y="310" width="190" height="92"/><text class="s-lbl" x="16" y="346">Calendar</text><text class="s-sub" x="16" y="372">GOOGLE API / iCAL</text>
+        <rect class="box" x="0" y="430" width="190" height="92"/><text class="s-lbl" x="16" y="466">You</text><text class="s-sub" x="16" y="492">BROWSER · SLACK DM</text>
+        <g class="ln" marker-end="url(#arr)"><line x1="190" y1="116" x2="236" y2="116"/><line x1="190" y1="236" x2="236" y2="236"/>
+          <line x1="190" y1="356" x2="236" y2="356"/><line x1="190" y1="476" x2="236" y2="476"/></g>
+      </g>
+      <!-- building -->
+      <rect x="240" y="48" width="448" height="636" fill="none" stroke="#1F1E1C" stroke-width="10" opacity=".12"/>
+      <rect x="240" y="48" width="448" height="636" fill="none" stroke="#1F1E1C" stroke-width="3"/>
+      <rect x="250" y="58" width="428" height="616" fill="none" stroke="#1F1E1C" stroke-width="1"/>
+      <rect class="box" x="266" y="74" width="396" height="68"/><text class="s-lbl" x="282" y="104">Web app · FastAPI + Jinja</text>
+      <text class="s-sub" x="282" y="128">HOME · EMAIL · MONEY · ASK · ASSISTANT</text>
+      <g><rect class="box-k" x="266" y="158" width="124" height="86"/><text class="s-lbl" x="278" y="190" style="font-size:17px">Mail checker</text><text class="s-sub" x="278" y="214">SCHEDULER</text>
+        <rect class="box-k" x="402" y="158" width="124" height="86"/><text class="s-lbl" x="414" y="190" style="font-size:17px">Narada bot</text><text class="s-sub" x="414" y="214">SOCKET MODE</text>
+        <rect class="box-k" x="538" y="158" width="124" height="86"/><text class="s-lbl" x="550" y="190" style="font-size:17px">Assistant loop</text><text class="s-sub" x="550" y="214">REMINDERS</text>
+        <text class="s-sub" x="550" y="232">STATEMENTS</text></g>
+      <g><rect class="box" x="266" y="260" width="190" height="72"/><text class="s-lbl" x="280" y="292">Email + rules</text><text class="s-sub" x="280" y="316">TRIAGE · CAPTURE</text>
+        <rect class="box" x="472" y="260" width="190" height="72"/><text class="s-lbl" x="486" y="292">Money engine</text><text class="s-sub" x="486" y="316">PARSE · DETECT</text>
+        <rect class="box" x="266" y="348" width="190" height="72"/><text class="s-lbl" x="280" y="380">Ask Narada</text><text class="s-sub" x="280" y="404">GROUNDED CHAT</text>
+        <rect class="box" x="472" y="348" width="190" height="72"/><text class="s-lbl" x="486" y="380">AI review</text><text class="s-sub" x="486" y="404">ANOMALIES</text></g>
+      <rect class="box-c" x="266" y="440" width="396" height="66"/><text class="s-lbl" x="464" y="470" text-anchor="middle">LiteLLM · one door to every model</text>
+      <text class="s-sub" x="464" y="493" text-anchor="middle">LOCAL FIRST · SAME CODE FOR CLOUD</text>
+      <rect x="266" y="526" width="190" height="130" fill="url(#hatch)" stroke="#1F1E1C" stroke-width="2"/>
+      <rect class="box" x="282" y="552" width="158" height="78"/><text class="s-lbl" x="361" y="584" text-anchor="middle">SQLite</text><text class="s-sub" x="361" y="608" text-anchor="middle">WAL · ONE FILE</text>
+      <rect x="472" y="526" width="190" height="130" fill="url(#hatch)" stroke="#1F1E1C" stroke-width="2"/>
+      <rect class="box" x="488" y="552" width="158" height="78"/><text class="s-lbl" x="567" y="584" text-anchor="middle">Keychain</text><text class="s-sub" x="567" y="608" text-anchor="middle">PASSWORDS · KEYS</text>
+      <!-- outputs -->
+      <g class="ln" marker-end="url(#arr)"><line x1="688" y1="116" x2="734" y2="116"/><line x1="688" y1="236" x2="734" y2="236"/>
+        <line x1="688" y1="356" x2="734" y2="356"/><line x1="688" y1="476" x2="734" y2="476"/></g>
+      <rect class="box" x="738" y="70" width="190" height="92"/><text class="s-lbl" x="754" y="106">Dashboard</text><text class="s-sub" x="754" y="132">LOCALHOST ONLY</text>
+      <rect class="box" x="738" y="190" width="190" height="92"/><text class="s-lbl" x="754" y="226">Slack alerts</text><text class="s-sub" x="754" y="252">INSTANT + DIGEST</text>
+      <rect class="box" x="738" y="310" width="190" height="92"/><text class="s-lbl" x="754" y="346">Narada DMs</text><text class="s-sub" x="754" y="372">REMIND · BRIEF</text>
+      <rect class="box" x="738" y="430" width="190" height="92"/><text class="s-lbl" x="754" y="466">Calendar</text><text class="s-sub" x="754" y="492">EVENTS ADDED</text>
+      <!-- models below -->
+      <line class="ln" x1="464" y1="506" x2="464" y2="752" marker-end="url(#arr)" style="stroke-width:2.5"/>
+      <rect x="314" y="756" width="300" height="104" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="2.5"/>
+      <rect class="box" x="332" y="774" width="264" height="68"/><text class="s-lbl" x="464" y="803" text-anchor="middle">Ollama · Qwen 3.5</text>
+      <text class="s-sub" x="464" y="827" text-anchor="middle">ON-DEVICE · DEFAULT</text>
+      <path class="ln-d" d="M662 498 L712 498 L712 790 L738 790" marker-end="url(#arr)"/>
+      <rect x="738" y="742" width="190" height="96" fill="none" stroke="#1F1E1C" stroke-width="2" stroke-dasharray="7 6"/>
+      <text class="s-lbl" x="754" y="778">Claude · GPT</text><text class="s-sub" x="754" y="804">CLOUD · OPT-IN</text>
+      <text class="s-tiny" x="700" y="690" transform="rotate(-90 700 690)">OPT-IN ONLY</text>
+      <!-- legend -->
+      <line class="ln" x1="0" y1="892" x2="44" y2="892"/><text class="s-sub" x="54" y="896">STAYS ON THE MAC</text>
+      <line class="ln-d" x1="250" y1="892" x2="294" y2="892"/><text class="s-sub" x="304" y="896">LEAVES ONLY IF YOU CHOOSE</text>
+      <rect x="560" y="882" width="36" height="20" fill="url(#hatch)" stroke="#1F1E1C"/><text class="s-sub" x="606" y="896">SECURE STORAGE</text>
+    </svg>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Site plan · System architecture</b></div>
+    <div class="no"><small>Sheet</small><b>A-02</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>03 / 14</b></div></div>
+</section>
+
+<!-- ============ 04 FLOOR PLAN ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">03 · Floor plan</div>
+    <h1>Every page is a room <em>with one job</em></h1>
+    <svg width="928" height="880" viewBox="0 0 928 880" style="margin-top:24px">
+      <!-- rooms -->
+      <g fill="#FAF7F0" stroke="#1F1E1C" stroke-width="4">
+        <rect x="0" y="0" width="420" height="340"/><rect x="420" y="0" width="508" height="210"/>
+        <rect x="420" y="210" width="250" height="150"/><rect x="670" y="210" width="258" height="250"/>
+        <rect x="0" y="340" width="420" height="500"/><rect x="420" y="360" width="250" height="220"/>
+        <rect x="420" y="580" width="250" height="130"/><rect x="420" y="710" width="250" height="130"/>
+        <rect x="670" y="460" width="258" height="380"/></g>
+      <rect x="0" y="0" width="928" height="840" fill="none" stroke="#1F1E1C" stroke-width="11"/>
+      <rect x="0" y="0" width="420" height="340" fill="url(#hatch-c)" opacity=".35"/>
+      <!-- doors: gap + leaf + swing -->
+      <g fill="#FAF7F0"><rect x="-8" y="262" width="16" height="64"/><rect x="415" y="80" width="10" height="60"/><rect x="320" y="335" width="70" height="10"/>
+        <rect x="415" y="250" width="10" height="56"/><rect x="415" y="420" width="10" height="56"/><rect x="665" y="270" width="10" height="56"/>
+        <rect x="770" y="455" width="60" height="10"/><rect x="920" y="760" width="16" height="64"/><rect x="415" y="610" width="10" height="56"/><rect x="415" y="740" width="10" height="56"/></g>
+      <g class="ln-t" style="stroke-width:1.6"><path d="M8 262 L58 262 M8 262 A50 50 0 0 1 58 312"/>
+        <path d="M415 80 L370 80 M415 80 A45 45 0 0 0 370 125"/><path d="M320 345 L320 395 M320 345 A50 50 0 0 0 370 395"/>
+        <path d="M415 250 L370 250 M415 250 A45 45 0 0 0 370 295"/><path d="M415 420 L370 420 M415 420 A45 45 0 0 0 370 465"/>
+        <path d="M665 270 L620 270 M665 270 A45 45 0 0 0 620 315"/><path d="M770 465 L770 515 M770 465 A50 50 0 0 0 820 515"/>
+        <path d="M920 760 L870 760 M920 760 A50 50 0 0 0 870 810"/><path d="M415 610 L370 610 M415 610 A45 45 0 0 0 370 655"/>
+        <path d="M415 740 L370 740 M415 740 A45 45 0 0 0 370 785"/></g>
+      <!-- entry -->
+      <line class="ln-c" x1="-80" y1="294" x2="-14" y2="294" marker-end="url(#arr-c)"/>
+      <text class="s-tiny s-clay" x="-78" y="281">ENTRY</text>
+      <!-- slack exit -->
+      <line class="ln-c" x1="934" y1="792" x2="990" y2="792" marker-end="url(#arr-c)"/><text class="s-tiny s-clay" x="938" y="777">SLACK</text>
+      <!-- labels -->
+      <g>
+        <text class="s-tiny s-clay" x="30" y="44">ROOM 01 · LOBBY</text><text class="s-ser" x="30" y="92" style="font-size:44px">Home</text>
+        <text class="s-sub" x="30" y="126">“WHAT NEEDS ME TODAY?”</text>
+        <text x="30" y="178" style="font:400 19px var(--sans)">Overdue reminders · cards due</text><text x="30" y="206" style="font:400 19px var(--sans)">Urgent email · AI insights</text>
+        <text x="30" y="234" style="font:400 19px var(--sans)">Tiles for mail, money, calendar</text>
+
+        <text class="s-tiny s-clay" x="450" y="44">ROOM 02</text><text class="s-ser" x="450" y="88">Email</text>
+        <text x="450" y="124" style="font:400 19px var(--sans)">Every message read, sorted</text><text x="450" y="150" style="font:400 19px var(--sans)">and summarised; mute a type;</text>
+        <text x="450" y="176" style="font:400 19px var(--sans)">check mail or send digest now.</text>
+
+        <text class="s-tiny s-clay" x="450" y="246">ROOM 03</text><text class="s-ser" x="450" y="290" style="font-size:27px">Ask Narada</text>
+        <text x="450" y="322" style="font:400 17px var(--sans)">Chat over all your data</text>
+
+        <text class="s-tiny s-clay" x="700" y="246">ROOM 04</text><text class="s-ser" x="700" y="290">Assistant</text>
+        <text x="700" y="326" style="font:400 18px var(--sans)">Reminders, bills,</text><text x="700" y="352" style="font:400 18px var(--sans)">appointments, memory,</text>
+        <text x="700" y="378" style="font:400 18px var(--sans)">calendar, replies.</text>
+
+        <text class="s-tiny s-clay" x="30" y="384">ROOM 05 · THE BIG ONE</text><text class="s-ser" x="30" y="432" style="font-size:44px">Money</text>
+        <text class="s-sub" x="30" y="466">STATEMENTS → INSIGHT</text>
+        <text x="30" y="514" style="font:400 19px var(--sans)">Regular payments + price rises</text><text x="30" y="542" style="font:400 19px var(--sans)">Credit cards, 0% offers, fees</text>
+        <text x="30" y="570" style="font:400 19px var(--sans)">Cash flow · renewals calendar</text><text x="30" y="598" style="font:400 19px var(--sans)">Spending · transaction explorer</text>
+        <text x="30" y="626" style="font:400 19px var(--sans)">AI review · private payees</text>
+        <!-- furniture: little bar chart -->
+        <g fill="none" stroke="#1F1E1C" stroke-width="1.5"><rect x="60" y="700" width="26" height="90"/><rect x="100" y="730" width="26" height="60"/>
+          <rect x="140" y="680" width="26" height="110"/><rect x="180" y="745" width="26" height="45"/><rect x="220" y="710" width="26" height="80"/>
+          <rect x="260" y="690" width="26" height="100" fill="#F1DCCF"/><rect x="300" y="725" width="26" height="65"/><line x1="44" y1="790" x2="350" y2="790"/></g>
+
+        <text class="s-tiny s-clay" x="450" y="398">ROOM 06</text><text class="s-ser" x="450" y="440" style="font-size:27px">Setup + Accounts</text>
+        <text x="450" y="474" style="font:400 17px var(--sans)">Mailboxes, Slack,</text><text x="450" y="498" style="font:400 17px var(--sans)">model, alert times.</text>
+
+        <text class="s-tiny s-clay" x="450" y="612">ROOM 07</text><text class="s-ser" x="450" y="650" style="font-size:27px">Rules</text>
+        <text x="450" y="680" style="font:400 16px var(--sans)">Per-sender overrides</text>
+        <text class="s-tiny s-clay" x="450" y="742">ROOM 08</text><text class="s-ser" x="450" y="780" style="font-size:27px">Models + Runs</text>
+        <text x="450" y="810" style="font:400 16px var(--sans)">Ollama status · logs</text>
+
+        <text class="s-tiny s-clay" x="700" y="560">ROOM 09 · OUTSIDE LINE</text><text class="s-ser" x="700" y="604">Narada</text>
+        <text x="700" y="640" style="font:400 18px var(--sans)">Slack bot connection.</text><text x="700" y="666" style="font:400 18px var(--sans)">Outbound only: no</text>
+        <text x="700" y="692" style="font:400 18px var(--sans)">public address needed.</text>
+      </g>
+      <!-- dimension -->
+      <line class="ln-t" x1="0" y1="866" x2="928" y2="866" marker-start="url(#tick)" marker-end="url(#tick)"/>
+      <text class="s-tiny" x="464" y="860" text-anchor="middle">9 PAGES · NO JAVASCRIPT FRAMEWORK · SERVER-RENDERED</text>
+    </svg>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Floor plan · The web app</b></div>
+    <div class="no"><small>Sheet</small><b>A-03</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>04 / 14</b></div></div>
+</section>
+
+<!-- ============ 05 EMAIL ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">04 · Process section · Email</div>
+    <h1>From inbox to <em>“here's what matters”</em></h1>
+    <div class="steps" style="margin-top:34px">
+      <div class="step"><div class="n">01</div><h3>Fetch, read-only</h3><p>IMAP with app passwords, any number of mailboxes. Tracks message IDs; never marks as read, moves or deletes.</p><span class="chip">Gmail · iCloud · Yahoo · any IMAP</span></div>
+      <div class="step"><div class="n">02</div><h3>Apply your rules</h3><p>Always alert, digest only, skip, or <b>keep private</b>: those senders are only ever read by the local model.</p></div>
+      <div class="step"><div class="n">03</div><h3>Analyse with the model</h3><p>One structured answer per email: type, priority 1–5, a summary, actions, reply drafts, and any bill or appointment inside.</p><span class="chip">JSON out · ~9 s per email on Qwen 3.5 27B</span></div>
+      <div class="step"><div class="n">04</div><h3>Route it</h3><p>Priority 4+ gets an instant Slack alert (or a bundle). Everything else waits for the digest at 08:00 and 18:00.</p></div>
+      <div class="step"><div class="n">05</div><h3>Capture what's due</h3><p>Bills, renewals and bookings become reminders, after Narada asks “Track this?”. A payment confirmation closes the bill.</p></div>
+      <div class="step"><div class="n">06</div><h3>Reply, with approval</h3><p>“Reply to Priya saying Thursday works.” Narada drafts it, shows you exactly what will go, and sends only when you tap Send.</p><span class="chip">SMTP · same thread · original sender only</span></div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Process section · Email pipeline</b></div>
+    <div class="no"><small>Sheet</small><b>A-04</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>05 / 14</b></div></div>
+</section>
+
+<!-- ============ 06 NARADA ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">05 · Detail · Narada</div>
+    <h1>A small model routes. <em>Plain code acts.</em></h1>
+    <p class="lede">Narada is the assistant you message in Slack. The local model only decides <i>what</i> you asked; ordinary,
+      tested code does the work, so a reminder is always saved the same way.</p>
+    <svg width="928" height="150" viewBox="0 0 928 150" style="margin-top:34px">
+      <rect class="box" x="0" y="30" width="190" height="90"/><text class="s-lbl" x="95" y="68" text-anchor="middle">Your message</text><text class="s-sub" x="95" y="94" text-anchor="middle">SLACK DM</text>
+      <line class="ln" x1="190" y1="75" x2="240" y2="75" marker-end="url(#arr)"/>
+      <rect class="box-c" x="244" y="30" width="200" height="90"/><text class="s-lbl" x="344" y="68" text-anchor="middle">Router</text><text class="s-sub" x="344" y="94" text-anchor="middle">LOCAL LLM → JSON</text>
+      <line class="ln" x1="444" y1="75" x2="494" y2="75" marker-end="url(#arr)"/>
+      <rect class="box" x="498" y="30" width="200" height="90"/><text class="s-lbl" x="598" y="68" text-anchor="middle">Handler</text><text class="s-sub" x="598" y="94" text-anchor="middle">PLAIN PYTHON</text>
+      <line class="ln" x1="698" y1="75" x2="748" y2="75" marker-end="url(#arr)"/>
+      <rect class="box" x="752" y="30" width="176" height="90"/><text class="s-lbl" x="840" y="68" text-anchor="middle">Reply</text><text class="s-sub" x="840" y="94" text-anchor="middle">+ BUTTONS</text>
+    </svg>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink);border-left:1px solid var(--ink);margin-top:20px">
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">add</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“Dentist Tuesday 10:30”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">list</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“What's due this week?”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">calendar</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“Am I free Friday?”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">done · change</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“Mark the gas bill paid”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">remember · recall</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“What's my car reg?”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">money</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“What subscriptions do I have?”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">email</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“Anything from the bank today?”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">reply</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">“Reply to Sam: Thursday works”</div></div>
+      <div style="padding:14px 16px;border-right:1px solid var(--ink);border-bottom:1px solid var(--ink)"><div class="tag" style="color:var(--clay)">brief</div><div style="font:400 18px/1.35 var(--sans);margin-top:6px">Every morning at 08:00, unasked</div></div>
+    </div>
+    <div class="tag" style="margin-top:44px">Reminder schedule · every bill and renewal</div>
+    <svg width="928" height="190" viewBox="0 0 928 190" style="margin-top:14px">
+      <line class="ln" x1="20" y1="110" x2="908" y2="110" style="stroke-width:3"/>
+      <g class="ln"><line x1="20" y1="80" x2="20" y2="140"/><line x1="463" y1="80" x2="463" y2="140"/><line x1="717" y1="80" x2="717" y2="140"/><line x1="908" y1="70" x2="908" y2="150" style="stroke:#C96442;stroke-width:4"/></g>
+      <g><circle cx="20" cy="110" r="9" fill="#C96442"/><circle cx="463" cy="110" r="9" fill="#C96442"/><circle cx="717" cy="110" r="9" fill="#C96442"/><circle cx="908" cy="110" r="11" fill="#C96442"/></g>
+      <text class="s-ser" x="20" y="56" style="font-size:34px">−14 d</text><text class="s-ser" x="463" y="56" text-anchor="middle" style="font-size:34px">−7 d</text>
+      <text class="s-ser" x="717" y="56" text-anchor="middle" style="font-size:34px">−3 d</text><text class="s-ser s-clay" x="908" y="56" text-anchor="end" style="font-size:34px">Due</text>
+      <line class="ln-t" x1="20" y1="168" x2="463" y2="168" marker-start="url(#tick)" marker-end="url(#tick)"/><text class="s-sub" x="241" y="160" text-anchor="middle">7 DAYS</text>
+      <line class="ln-t" x1="463" y1="168" x2="717" y2="168" marker-start="url(#tick)" marker-end="url(#tick)"/><text class="s-sub" x="590" y="160" text-anchor="middle">4 DAYS</text>
+      <line class="ln-t" x1="717" y1="168" x2="908" y2="168" marker-start="url(#tick)" marker-end="url(#tick)"/><text class="s-sub" x="812" y="160" text-anchor="middle">3 DAYS</text>
+    </svg>
+    <p style="font:400 20px/1.45 var(--sans);color:var(--ink-2);margin:10px 0 0">At 09:00, as a Slack DM with <b>Done · 1 hour · Tomorrow</b> buttons. Repeating bills roll to their next date when marked done.</p>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Detail · Narada assistant</b></div>
+    <div class="no"><small>Sheet</small><b>A-05</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>06 / 14</b></div></div>
+</section>
+
+<!-- ============ 07 MONEY ENGINE ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">06 · Structural detail · Money engine</div>
+    <h1>Statement PDFs in. <em>A financial control plan</em> out.</h1>
+    <p class="lede">No bank API needed. Drop the month's PDFs in a folder; within 30 seconds they're parsed, checked and joined to
+      a year of history. No model and no network involved.</p>
+    <svg width="928" height="330" viewBox="0 0 928 330" style="margin-top:32px">
+      <g>
+        <rect class="box" x="0" y="20" width="160" height="110"/><text class="s-lbl" x="80" y="64" text-anchor="middle">PDF</text><text class="s-sub" x="80" y="90" text-anchor="middle">LAYOUT TEXT</text>
+        <line class="ln" x1="160" y1="75" x2="192" y2="75" marker-end="url(#arr)"/>
+        <rect class="box" x="196" y="20" width="168" height="110"/><text class="s-lbl" x="280" y="64" text-anchor="middle">Bank reader</text><text class="s-sub" x="280" y="90" text-anchor="middle">ONE PER BANK</text>
+        <line class="ln" x1="364" y1="75" x2="396" y2="75" marker-end="url(#arr)"/>
+        <rect class="box-c" x="400" y="20" width="168" height="110"/><text class="s-lbl" x="484" y="64" text-anchor="middle">Reconcile</text><text class="s-sub" x="484" y="90" text-anchor="middle">MUST ADD UP</text>
+        <line class="ln" x1="568" y1="75" x2="600" y2="75" marker-end="url(#arr)"/>
+        <rect class="box" x="604" y="20" width="148" height="110"/><text class="s-lbl" x="678" y="64" text-anchor="middle">Detect</text><text class="s-sub" x="678" y="90" text-anchor="middle">PATTERNS</text>
+        <line class="ln" x1="752" y1="75" x2="784" y2="75" marker-end="url(#arr)"/>
+        <rect class="box" x="788" y="20" width="140" height="110"/><text class="s-lbl" x="858" y="64" text-anchor="middle">Remind</text><text class="s-sub" x="858" y="90" text-anchor="middle">VIA NARADA</text>
+      </g>
+      <line class="ln-t" x1="484" y1="130" x2="484" y2="176"/><circle class="key" cx="484" cy="194" r="17"/><text class="key-t" x="484" y="199" text-anchor="middle">!</text>
+      <text x="512" y="192" style="font:600 19px var(--sans)">Every statement is checked against</text>
+      <text x="512" y="218" style="font:600 19px var(--sans)">its own printed totals, or rejected.</text>
+      <text class="s-sub" x="512" y="244">IN/OUT SIGNS RECOVERED FROM THE RUNNING BALANCE</text>
+      <g>
+        <text class="s-tiny" x="0" y="196">READERS INSTALLED</text>
+        <text x="0" y="228" style="font:600 20px var(--sans)">HSBC UK current</text><text x="0" y="256" style="font:600 20px var(--sans)">American Express UK</text>
+        <text x="0" y="284" style="font:600 20px var(--sans)">Tesco Bank card</text><text x="0" y="312" style="font:600 20px var(--sans)">MBNA card</text>
+      </g>
+    </svg>
+    <div class="tag" style="margin-top:22px">How a payment becomes “regular” · median gap between payments</div>
+    <svg width="928" height="250" viewBox="0 0 928 250" style="margin-top:16px">
+      <line class="ln" x1="0" y1="200" x2="928" y2="200" style="stroke-width:2.5"/>
+      <g class="ln-t"><line x1="0" y1="194" x2="0" y2="210"/><line x1="232" y1="194" x2="232" y2="210"/><line x1="464" y1="194" x2="464" y2="210"/><line x1="696" y1="194" x2="696" y2="210"/><line x1="928" y1="194" x2="928" y2="210"/></g>
+      <g class="s-sub"><text x="0" y="234">0</text><text x="232" y="234" text-anchor="middle">100</text><text x="464" y="234" text-anchor="middle">200</text><text x="696" y="234" text-anchor="middle">300</text><text x="928" y="234" text-anchor="end">400 DAYS</text></g>
+      <!-- bands: x = days*2.32 -->
+      <rect x="11.6" y="40" width="9.3" height="160" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="1.5"/>
+      <rect x="58" y="40" width="25.5" height="160" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="1.5"/>
+      <rect x="185.6" y="40" width="46.4" height="160" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="1.5"/>
+      <rect x="788.8" y="40" width="116" height="160" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="1.5"/>
+      <g><line class="ln-t" x1="16" y1="40" x2="16" y2="18"/><text class="s-lbl" x="20" y="14" style="font-size:16px">Weekly 5–9</text>
+        <line class="ln-t" x1="71" y1="40" x2="96" y2="70"/><text class="s-lbl" x="100" y="80" style="font-size:16px">Monthly 25–36</text>
+        <line class="ln-t" x1="209" y1="40" x2="240" y2="18"/><text class="s-lbl" x="244" y="22" style="font-size:16px">Quarterly 80–100</text>
+        <line class="ln-t" x1="847" y1="40" x2="847" y2="18"/><text class="s-lbl" x="847" y="14" text-anchor="middle" style="font-size:16px">Yearly 340–390</text></g>
+      <text x="300" y="120" style="font:400 18px var(--sans);fill:#3F3B35">Grouped by payee and account. A price change</text>
+      <text x="300" y="146" style="font:400 18px var(--sans);fill:#3F3B35">is flagged, not mistaken for a new subscription.</text>
+    </svg>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px">
+      <div class="panel" style="padding:16px 18px"><div class="tag" style="color:var(--clay)">Cards</div><div style="font:400 18px/1.4 var(--sans);margin-top:6px">What leaves the bank by Direct Debit vs. what stays and earns interest.</div></div>
+      <div class="panel" style="padding:16px 18px"><div class="tag" style="color:var(--clay)">0% offers</div><div style="font:400 18px/1.4 var(--sans);margin-top:6px">When taken, the fee, when they end, and whether they were paid off.</div></div>
+      <div class="panel" style="padding:16px 18px"><div class="tag" style="color:var(--clay)">Privacy</div><div style="font:400 18px/1.4 var(--sans);margin-top:6px">Last 4 digits only. Sensitive payees masked everywhere.</div></div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Structural detail · Money engine</b></div>
+    <div class="no"><small>Sheet</small><b>A-06</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>07 / 14</b></div></div>
+</section>
+
+<!-- ============ 08 AI REVIEW ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">07 · Load path · AI money review</div>
+    <h1>Code finds. <em>The model explains.</em></h1>
+    <p class="lede">Language models are poor at scanning thousands of rows and good at judgement. So the work is split, like a
+      building's frame and its façade: deterministic checks carry the load, and the model presents the result.</p>
+    <div class="two" style="margin-top:36px">
+      <div class="panel hatch-bg" style="background-color:var(--paper-2)">
+        <div class="tag">Layer 1 · Deterministic</div><h3>Code finds</h3>
+        <ul><li>Possible duplicates: same payee, amount and card within 3 days</li><li>One-off charges 3× the usual for that payee</li>
+          <li>New payees in the last 60 days</li><li>Interest and fees by type and card</li><li>Cash taken on credit cards</li><li>Regular payments that stopped</li></ul>
+      </div>
+      <div class="panel" style="background:var(--clay-tint)">
+        <div class="tag">Layer 2 · Language</div><h3>The model explains</h3>
+        <ul><li>Ranks 4–10 insights, most urgent first</li><li>Quotes the exact amounts, dates, accounts</li><li>Works out a yearly saving where it can</li>
+          <li>Suggests one next step per insight</li><li>Runs itself when new statements land</li><li>Local by default; cloud if you choose</li></ul>
+      </div>
+    </div>
+    <svg width="928" height="70" viewBox="0 0 928 70"><line class="ln" x1="464" y1="6" x2="464" y2="60" marker-end="url(#arr)" style="stroke-width:2.5"/>
+      <text class="s-tiny" x="484" y="40">EXAMPLE OUTPUT · ILLUSTRATIVE NUMBERS</text></svg>
+    <div class="panel" style="border-left:8px solid var(--clay);padding:24px 28px">
+      <div class="tag" style="color:var(--clay)">High · Card interest</div>
+      <div style="font:400 31px/1.25 var(--serif);margin:10px 0 10px">£2,400 stays on a card at 22.7% while the current account holds £6,000.</div>
+      <div style="font:400 20px/1.45 var(--sans);color:var(--ink-2)">Only the £60 minimum leaves by Direct Debit. Clearing the balance stops about £45 of interest a month.</div>
+      <div style="display:flex;gap:12px;margin-top:16px;align-items:center">
+        <span style="font:600 15px var(--mono);letter-spacing:.08em;background:var(--sage-tint);border:1.5px solid var(--sage);padding:6px 10px">SAVE ≈ £540 / YEAR</span>
+        <span style="font:600 15px var(--mono);letter-spacing:.08em;border:1.5px solid var(--ink);padding:6px 10px;background:var(--paper)">🔔 REMIND ME ON PAYDAY</span></div>
+    </div>
+    <p style="font:600 13px/1.5 var(--mono);letter-spacing:.12em;color:var(--muted);margin-top:22px;text-transform:uppercase">Guardrails: buttons may only set a reminder or open a page · never “mark paid” · private payees masked before the model sees them</p>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Load path · AI money review</b></div>
+    <div class="no"><small>Sheet</small><b>A-07</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>08 / 14</b></div></div>
+</section>
+
+<!-- ============ 09 ASK NARADA ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">08 · Circulation · Ask Narada</div>
+    <h1>Grounded answers, <em>not guesses</em></h1>
+    <svg width="928" height="930" viewBox="0 0 928 930" style="margin-top:16px">
+      <!-- question -->
+      <rect class="box" x="0" y="20" width="420" height="96"/><text class="s-tiny" x="20" y="48">01 · YOU ASK</text>
+      <text x="20" y="84" style="font:400 italic 22px var(--serif)">“Is the balance transfer still running?”</text>
+      <line class="ln" x1="210" y1="116" x2="210" y2="164" marker-end="url(#arr)"/>
+      <!-- context pack: stacked sheets -->
+      <rect x="18" y="186" width="420" height="420" fill="#FAF7F0" stroke="#1F1E1C" stroke-width="1.5"/>
+      <rect x="9" y="177" width="420" height="420" fill="#FAF7F0" stroke="#1F1E1C" stroke-width="1.5"/>
+      <rect class="box" x="0" y="168" width="420" height="420"/>
+      <text class="s-tiny" x="20" y="198">02 · CONTEXT PACK · ≈10K TOKENS</text>
+      <g style="font:500 18px var(--sans)">
+        <text x="20" y="242">Every statement, incl. replaced cards</text><text x="20" y="282">0% offers: taken · fee · ends · paid off</text>
+        <text x="20" y="322">Regular payments + price changes</text><text x="20" y="362">Spending by category and payee</text>
+        <text x="20" y="402">Transactions, last 45 days</text><text x="20" y="442">Reminders + remembered facts</text>
+        <text x="20" y="482">Calendar, next 14 days</text><text x="20" y="522">Email summaries, last 14 days</text></g>
+      <text class="s-sub" x="20" y="566">FACTS WORKED OUT IN CODE ARE SENT AS SENTENCES</text>
+      <!-- model -->
+      <line class="ln" x1="420" y1="378" x2="500" y2="378" marker-end="url(#arr)"/>
+      <rect class="box-c" x="504" y="300" width="424" height="156"/><text class="s-tiny" x="524" y="330">03 · MODEL OF YOUR CHOICE</text>
+      <text class="s-lbl-l" x="524" y="372">Local Qwen, or Claude / GPT</text>
+      <text class="s-sub" x="524" y="402">RETURNS JSON: ANSWER + UP TO 3 ACTIONS</text>
+      <text class="s-sub" x="524" y="426">EMAIL TEXT TREATED AS UNTRUSTED DATA</text>
+      <line class="ln" x1="716" y1="456" x2="716" y2="520" marker-end="url(#arr)"/>
+      <!-- server check -->
+      <rect x="504" y="524" width="424" height="200" fill="url(#hatch)" stroke="#1F1E1C" stroke-width="2.5"/>
+      <rect class="box" x="522" y="542" width="388" height="164"/><text class="s-tiny" x="540" y="572">04 · SERVER CHECKS EVERY ACTION</text>
+      <g style="font:500 18px var(--sans)"><text x="540" y="608">✓ Date is real and in the future</text><text x="540" y="640">✓ Reminder exists and is still open</text>
+        <text x="540" y="672">✓ Page is on the allow-list</text></g>
+      <line class="ln" x1="716" y1="724" x2="716" y2="776" marker-end="url(#arr)"/>
+      <!-- answer -->
+      <rect class="box" x="0" y="780" width="928" height="140"/><text class="s-tiny" x="20" y="810">05 · YOU DECIDE</text>
+      <text x="20" y="850" style="font:400 21px var(--sans)">“Taken on 2 Apr (fee £90), 0% until Sep 2027. Paid off in full on 18 Aug: nothing left to settle.”</text>
+      <g><rect x="20" y="868" width="220" height="38" fill="#C96442"/><text x="130" y="893" text-anchor="middle" style="font:600 15px var(--mono);fill:#FAF7F0;letter-spacing:.06em">🔔 REMIND ME</text>
+        <rect x="256" y="868" width="220" height="38" fill="#FAF7F0" stroke="#1F1E1C" stroke-width="1.5"/><text x="366" y="893" text-anchor="middle" style="font:600 15px var(--mono);letter-spacing:.06em">OPEN MONEY</text></g>
+      <text class="s-tiny" x="928" y="900" text-anchor="end">ILLUSTRATIVE</text>
+      <text class="s-ser" x="40" y="664" style="font-size:30px">The model suggests.</text>
+      <text class="s-ser" x="40" y="702" style="font-size:30px">The server checks.</text>
+      <text class="s-ser s-clay" x="40" y="740" style="font-size:30px">You decide.</text>
+    </svg>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Circulation · Ask Narada</b></div>
+    <div class="no"><small>Sheet</small><b>A-08</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>09 / 14</b></div></div>
+</section>
+
+<!-- ============ 10 SECURITY ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">09 · Security plan</div>
+    <h1>Private <em>by construction</em>, not by promise</h1>
+    <svg width="928" height="480" viewBox="0 0 928 480" style="margin-top:20px">
+      <rect x="0" y="20" width="928" height="380" fill="url(#hatch)" stroke="#1F1E1C" stroke-width="3"/>
+      <rect x="28" y="48" width="872" height="324" fill="#F3EEE3" stroke="#1F1E1C" stroke-width="2"/>
+      <text class="s-tiny" x="44" y="76">PERIMETER · LISTENS ON 127.0.0.1 ONLY · CROSS-SITE POSTS BLOCKED</text>
+      <rect x="60" y="100" width="250" height="230" fill="url(#hatch-c)" stroke="#1F1E1C" stroke-width="3"/>
+      <rect class="box" x="78" y="118" width="214" height="194"/><text class="s-ser" x="185" y="166" text-anchor="middle">Vault</text>
+      <text class="s-sub" x="185" y="196" text-anchor="middle">MACOS KEYCHAIN</text>
+      <text x="185" y="236" text-anchor="middle" style="font:500 17px var(--sans)">mail passwords</text><text x="185" y="262" text-anchor="middle" style="font:500 17px var(--sans)">Slack + API keys</text>
+      <text x="185" y="288" text-anchor="middle" style="font:500 17px var(--sans)">Google sign-in</text>
+      <rect class="box" x="340" y="100" width="300" height="230"/><text class="s-ser" x="490" y="150" text-anchor="middle">Records</text>
+      <text class="s-sub" x="490" y="180" text-anchor="middle">ONE SQLITE FILE</text>
+      <text x="490" y="222" text-anchor="middle" style="font:500 17px var(--sans)">email summaries, not bodies</text><text x="490" y="248" text-anchor="middle" style="font:500 17px var(--sans)">reminders · facts · settings</text>
+      <text x="490" y="274" text-anchor="middle" style="font:500 17px var(--sans)">transactions, last 4 digits</text><text x="490" y="300" text-anchor="middle" style="font:500 17px var(--sans)">never committed to git</text>
+      <rect class="box" x="670" y="100" width="210" height="230"/><text class="s-ser" x="775" y="150" text-anchor="middle">Thinking</text>
+      <text class="s-sub" x="775" y="180" text-anchor="middle">LOCAL LLM</text>
+      <text x="775" y="222" text-anchor="middle" style="font:500 17px var(--sans)">Ollama on-device</text><text x="775" y="248" text-anchor="middle" style="font:500 17px var(--sans)">no API bill</text>
+      <text x="775" y="274" text-anchor="middle" style="font:500 17px var(--sans)">works offline</text>
+      <!-- gate -->
+      <rect x="760" y="368" width="84" height="36" fill="#F3EEE3"/>
+      <path class="ln-c" d="M760 400 L760 452 M760 400 A52 52 0 0 0 812 452" style="stroke-width:2.5"/>
+      <line class="ln-c" x1="802" y1="404" x2="802" y2="470" marker-end="url(#arr-c)"/>
+      <text class="s-tiny s-clay" x="748" y="440" text-anchor="end">OPT-IN GATE</text><text class="s-tiny s-clay" x="748" y="458" text-anchor="end">CLOUD MODELS ONLY</text>
+    </svg>
+    <div class="spec" style="margin-top:30px;grid-template-columns:1fr 1fr;column-gap:34px;border-top:2px solid var(--ink)">
+      <div class="r" style="grid-template-columns:62px 1fr"><span class="id">S-1</span><div><b style="font-size:21px">Read-only mail</b><span style="font-size:18px">Nothing marked read, moved or deleted.</span></div></div>
+      <div class="r" style="grid-template-columns:62px 1fr"><span class="id">S-2</span><div><b style="font-size:21px">It never pays</b><span style="font-size:18px">Reminders only. No bank credentials at all.</span></div></div>
+      <div class="r" style="grid-template-columns:62px 1fr"><span class="id">S-3</span><div><b style="font-size:21px">Replies need your Send</b><span style="font-size:18px">Shown in full first; drafts expire in 24 h.</span></div></div>
+      <div class="r" style="grid-template-columns:62px 1fr"><span class="id">S-4</span><div><b style="font-size:21px">Keep-private rules</b><span style="font-size:18px">Chosen senders never reach a cloud model.</span></div></div>
+      <div class="r" style="grid-template-columns:62px 1fr"><span class="id">S-5</span><div><b style="font-size:21px">Masked payees</b><span style="font-size:18px">Sensitive merchants hidden everywhere.</span></div></div>
+      <div class="r" style="grid-template-columns:62px 1fr"><span class="id">S-6</span><div><b style="font-size:21px">Narrow Google scope</b><span style="font-size:18px">Events only; no settings, no sharing.</span></div></div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Security plan · Privacy by design</b></div>
+    <div class="no"><small>Sheet</small><b>A-09</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>10 / 14</b></div></div>
+</section>
+
+<!-- ============ 11 LOCAL MODEL ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">10 · Foundations · Local model</div>
+    <h1>Pour the foundation: <em>a model on your Mac</em></h1>
+    <div class="steps" style="margin-top:30px;gap:26px">
+      <div class="step"><div class="n">01</div><h3>Install Ollama</h3>
+        <div class="code" style="margin-top:10px">brew install ollama   <span class="c"># or ollama.com/download</span></div></div>
+      <div class="step"><div class="n">02</div><h3>Choose a model by memory</h3>
+        <table class="sched" style="margin-top:10px">
+          <tr><th>RAM</th><th>Model</th><th>Per email</th><th>Notes</th></tr>
+          <tr><td>16 GB</td><td><b>qwen3.5:9b</b></td><td>≈ 2 s</td><td>Fast, good triage</td></tr>
+          <tr><td>32 GB</td><td><b>qwen3.5:27b</b></td><td>≈ 9 s</td><td><b>Recommended default</b></td></tr>
+          <tr><td>64 GB</td><td><b>qwen3.5:35b</b></td><td>≈ 11 s</td><td>Best replies + insights</td></tr>
+        </table>
+        <div class="code" style="margin-top:12px">ollama pull qwen3.5:27b</div></div>
+      <div class="step"><div class="n">03</div><h3>Test it</h3>
+        <div class="code" style="margin-top:10px">ollama run qwen3.5:27b <span class="p">"Say hello in five words"</span></div></div>
+      <div class="step"><div class="n">04</div><h3>Point Sahayak at it</h3>
+        <p>Setup → AI model → <b>Local · Qwen</b>. Keep the context at 16,384 tokens or more: Ask Narada and the AI review read about 10k at once.
+          Got a bigger machine on your network? Run <span class="mono" style="font-size:17px">OLLAMA_HOST=0.0.0.0 ollama serve</span> there and use its address.</p></div>
+    </div>
+    <div class="panel hatch-bg" style="margin-top:34px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:22px 26px">
+      <div><div class="tag" style="color:var(--clay)">Private</div><div style="font:400 19px/1.4 var(--sans);margin-top:6px">Your mail and money never leave the machine.</div></div>
+      <div><div class="tag" style="color:var(--clay)">Free</div><div style="font:400 19px/1.4 var(--sans);margin-top:6px">No per-token bill, however much it reads.</div></div>
+      <div><div class="tag" style="color:var(--clay)">Fast enough</div><div style="font:400 19px/1.4 var(--sans);margin-top:6px">~9 s per email is plenty for checks every few minutes.</div></div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Foundations · Local model install</b></div>
+    <div class="no"><small>Sheet</small><b>A-10</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>11 / 14</b></div></div>
+</section>
+
+<!-- ============ 12 BUILD SEQUENCE ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">11 · Build sequence · Install and run</div>
+    <h1>From clone to <em>first briefing</em></h1>
+    <div class="code" style="margin-top:26px;font-size:20px;line-height:1.65">brew install uv
+git clone &lt;repository-url&gt; sahayak &amp;&amp; cd sahayak
+uv sync
+uv run python -m mailagent      <span class="c"># → http://127.0.0.1:8765</span></div>
+    <div class="steps" style="margin-top:34px;gap:18px">
+      <div class="step"><div class="n">A</div><h3 style="font-size:27px">Accounts</h3><p>Add each mailbox with an app password. Test, connect.</p></div>
+      <div class="step"><div class="n">B</div><h3 style="font-size:27px">Setup wizard</h3><p>Slack webhook, model, alert level, digest times, a line about you.</p></div>
+      <div class="step"><div class="n">C</div><h3 style="font-size:27px">Narada</h3><p>Create the Slack app from the manifest; paste the bot and app tokens.</p></div>
+      <div class="step"><div class="n">D</div><h3 style="font-size:27px">Calendar</h3><p>Google sign-in (read + write) or the secret iCal link (read only).</p></div>
+      <div class="step"><div class="n">E</div><h3 style="font-size:27px">Statements</h3><p>Drop 12 months of PDFs in <span class="mono" style="font-size:17px">statements/</span>. Add each month's as it arrives.</p></div>
+      <div class="step"><div class="n">F</div><h3 style="font-size:27px">Keep it running</h3><p><span class="mono" style="font-size:17px">scripts/service.sh install</span> starts it at login and restarts it after a crash.</p></div>
+    </div>
+    <table class="sched" style="margin-top:36px">
+      <tr><th>Ref</th><th>You need</th><th>Notes</th></tr>
+      <tr><td>N-1</td><td><b>A Mac, Apple silicon</b></td><td>16 GB RAM minimum, 32 GB+ recommended</td></tr>
+      <tr><td>N-2</td><td><b>An IMAP mailbox</b></td><td>With an app password (Gmail, iCloud, Yahoo…)</td></tr>
+      <tr><td>N-3</td><td><b>Slack</b> <span style="color:var(--muted)">· recommended</span></td><td>A free workspace just for you works well</td></tr>
+    </table>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Build sequence · Install + setup</b></div>
+    <div class="no"><small>Sheet</small><b>A-11</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>12 / 14</b></div></div>
+</section>
+
+<!-- ============ 13 MATERIALS ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">12 · Materials schedule</div>
+    <h1>Ordinary materials, <em>carefully joined</em></h1>
+    <table class="sched" style="margin-top:30px">
+      <tr><th>Ref</th><th>Element</th><th>Material</th></tr>
+      <tr><td>M-01</td><td><b>Language</b></td><td>Python 3.12, managed with uv</td></tr>
+      <tr><td>M-02</td><td><b>Web</b></td><td>FastAPI + Jinja2, server-rendered glass UI, no front-end framework</td></tr>
+      <tr><td>M-03</td><td><b>Storage</b></td><td>SQLite in WAL mode (one file) + macOS Keychain for every secret</td></tr>
+      <tr><td>M-04</td><td><b>Models</b></td><td>LiteLLM → Ollama · Qwen 3.5 by default; Claude or GPT optional</td></tr>
+      <tr><td>M-05</td><td><b>Messaging</b></td><td>Slack Bolt in Socket Mode (no public URL) + incoming webhooks</td></tr>
+      <tr><td>M-06</td><td><b>Mail</b></td><td>IMAP (read-only) in, SMTP for approved replies out</td></tr>
+      <tr><td>M-07</td><td><b>Calendar</b></td><td>Google Calendar API, <span class="mono" style="font-size:16px">calendar.events</span> scope, or a secret iCal feed</td></tr>
+      <tr><td>M-08</td><td><b>Documents</b></td><td>pypdf layout extraction + a reader per bank, reconciled to totals</td></tr>
+      <tr><td>M-09</td><td><b>Runtime</b></td><td>launchd login service · caffeinate keeps the Mac awake on power</td></tr>
+      <tr><td>M-10</td><td><b>Quality</b></td><td>Automated tests on made-up data and a throwaway database</td></tr>
+    </table>
+    <div class="panel" style="margin-top:36px;border-style:dashed;padding:22px 26px">
+      <div class="tag" style="color:var(--clay)">Exclusions · deliberately not used</div>
+      <div style="font:400 22px/1.5 var(--serif);margin-top:10px">No bank logins or open-banking APIs. No cloud database. No tracking or analytics.
+        No front-end build step. No vector store: the facts are small enough to hand the model directly.</div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Materials schedule · Tech stack</b></div>
+    <div class="no"><small>Sheet</small><b>A-12</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>13 / 14</b></div></div>
+</section>
+
+<!-- ============ 14 PRINCIPLES ============ -->
+<section class="page">
+  <div class="frame"></div>
+  <div class="content">
+    <div class="kicker">13 · Design principles</div>
+    <h1>What I'd build into <em>any</em> personal AI</h1>
+    <div class="spec" style="margin-top:34px">
+      <div class="r"><span class="id">P-1</span><div><b>Local first, cloud by choice</b><span>The default model runs on the desk. Sending data out is a visible, per-feature decision.</span></div></div>
+      <div class="r"><span class="id">P-2</span><div><b>Code finds, the model explains</b><span>Deterministic checks for facts and anomalies; language models for ranking and wording.</span></div></div>
+      <div class="r"><span class="id">P-3</span><div><b>The model suggests, the server checks, you decide</b><span>Every action is validated, and anything that sends or changes something waits for a click.</span></div></div>
+      <div class="r"><span class="id">P-4</span><div><b>Give the model sentences, not spreadsheets</b><span>Worked-out facts beat raw rows. It's the difference between “two offers?” and the right answer.</span></div></div>
+      <div class="r"><span class="id">P-5</span><div><b>Read-only by default</b><span>Mail is never changed, money is never moved, and secrets never leave the Keychain.</span></div></div>
+    </div>
+    <div style="margin-top:56px;display:grid;grid-template-columns:1fr auto;gap:30px;align-items:end">
+      <div><div class="quote">“Sahayak: helper. It's not an autopilot.”</div>
+        <p class="lede" style="margin-top:18px;font-size:23px">What part of your life admin would you trust to a model that never leaves your desk?</p></div>
+      <div style="position:relative;width:190px;height:130px"><div class="stamp" style="right:0;bottom:6px">Approved<br>for<br>local use</div></div>
+    </div>
+  </div>
+  <div class="tb"><div class="brand"><small>Project</small><b>SAHAYAK</b></div><div><small>Sheet title</small><b>Design principles · Close</b></div>
+    <div class="no"><small>Sheet</small><b>A-13</b></div><div><small>Scale</small><b>NTS</b></div><div><small>Page</small><b>14 / 14</b></div></div>
+</section>
+</body>
+</html>

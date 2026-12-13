@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block body %}
+{% set icons = {"alert": "🚨", "digest": "🗞️", "skip": "🙈", "local": "🔒"} %}
+{% set d = draft or {} %}
+<div class="page-head">
+  <div><h1>Email rules</h1><p class="sub">Override the AI for specific senders or topics. All matching rules apply; “Always alert” beats “Digest only”.</p>
+    <p class="sub">Rules take effect from the <b>next mail check</b> and apply to newly arrived mail only; emails already on the dashboard are not re-checked.
+      Words match whole words, so “SBI” does not match inside “lesbian”.</p></div>
+</div>
+
+<div class="panel glass">
+  <h2>Your rules</h2>
+  {% if rules %}
+  <table>
+    <thead><tr><th>Rule</th><th>When</th><th>Then</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for r in rules %}
+      <tr style="{{ '' if r.enabled else 'opacity:.5' }}">
+        <td><b>{{ r.name }}</b>{% if not r.enabled %} <span class="pill">paused</span>{% endif %}</td>
+        <td>{{ fields[r.field] }} contains {% for w in r.contains.split(',') if w.strip() %}<code>{{ w.strip() }}</code> {% endfor %}</td>
+        <td>{{ icons[r.action] }} {{ actions[r.action] }}</td>
+        <td class="row" style="justify-content:flex-end">
+          <form method="post" action="/rules/{{ r.id }}/toggle"><button class="btn small">{{ 'Pause' if r.enabled else 'Resume' }}</button></form>
+          <form method="post" action="/rules/{{ r.id }}/delete" onsubmit="return confirm('Delete this rule?')"><button class="btn small danger">Delete</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No rules yet. The AI decides priority on its own until you add one.</p>
+  {% endif %}
+</div>
+
+<form method="post" action="/rules" class="glass panel" data-wizard>
+  <h2>New rule</h2>
+  <ol class="stepper">
+    {% for label in ["When", "Then", "Name & save"] %}<li><button type="button">{{ label }}</button></li>{% endfor %}
+  </ol>
+
+  <section class="step">
+    <h2 tabindex="-1">When an email…</h2>
+    <p class="sub">Pick where to look, then the words or addresses to match.</p>
+    <div class="choices" role="radiogroup" aria-label="Where to look">
+      {% for key, label, desc in [("from", "From", "Sender name or address"), ("subject", "Subject", "The subject line"), ("body", "Body", "The email text"), ("any", "Anywhere", "Sender, subject or body")] %}
+      <label class="choice"><input type="radio" name="field" value="{{ key }}" {{ 'checked' if d.get('field', 'from') == key }}><b>{{ label }}</b><span>{{ desc }}</span></label>
+      {% endfor %}
+    </div>
+    <label class="field" for="contains">contains any of <span class="hint">· comma separated, not case-sensitive</span></label>
+    <input type="text" id="contains" name="contains" value="{{ d.get('contains', '') }}" required
+           placeholder="e.g. ceo@acme.com, @bank.com, invoice">
+  </section>
+
+  <section class="step" hidden>
+    <h2 tabindex="-1">Then…</h2>
+    <p class="sub">What should happen to matching mail?</p>
+    <div class="choices" role="radiogroup" aria-label="Action">
+      {% for key, desc in [("alert", "Instant Slack alert, whatever priority the AI gives it. For VIPs."),
+                           ("digest", "Never an instant alert; it waits for the digest. For noisy but useful senders."),
+                           ("skip", "Ignored: no AI call, not in Slack. For newsletters and promos."),
+                           ("local", "Analysed only by your local model, even if a cloud model is chosen. For bank, HR, medical.")] %}
+      <label class="choice"><input type="radio" name="action" value="{{ key }}" {{ 'checked' if d.get('action', 'alert') == key }}>
+        <span class="ico" aria-hidden="true">{{ icons[key] }}</span><b>{{ actions[key] }}</b><span>{{ desc }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="step" hidden data-review>
+    <h2 tabindex="-1">Name and save</h2>
+    <p class="sub" id="rule-preview"></p>
+    <label class="field" for="name">Rule name <span class="hint">· optional</span></label>
+    <input type="text" id="name" name="name" value="{{ d.get('name', '') }}" placeholder="e.g. My manager">
+  </section>
+
+  <div class="wizard-nav">
+    <button type="button" class="btn ghost" data-prev>← Back</button>
+    <span>
+      <button type="button" class="btn primary" data-next>Continue →</button>
+      <button type="submit" class="btn primary" data-finish hidden>Create rule</button>
+    </span>
+  </div>
+</form>
+
+<style>.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+<script>
+document.querySelector('form[action="/rules"]').addEventListener('step', e => {
+  if (!e.detail.matches('[data-review]')) return;
+  const f = e.currentTarget, label = n => f.querySelector(`[name="${n}"]:checked`)?.closest('label').querySelector('b').textContent;
+  document.getElementById('rule-preview').textContent = `When ${label('field')} contains “${f.elements.contains.value.trim()}” → ${label('action')}.`;
+});
+</script>
+{% endblock %}

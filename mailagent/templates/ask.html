@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+  .chat { display: flex; flex-direction: column; gap: 14px; min-height: 340px; max-height: calc(100vh - 330px); overflow-y: auto; padding: 22px; }
+  .msg { max-width: 82%; padding: 12px 16px; border-radius: 16px; white-space: pre-wrap; line-height: 1.5; }
+  .msg.you { align-self: flex-end; background: linear-gradient(135deg, rgba(139,123,255,.45), rgba(61,214,245,.3)); border-bottom-right-radius: 4px; }
+  .msg.narada { align-self: flex-start; background: rgba(255,255,255,.08); border: 1px solid var(--stroke); border-bottom-left-radius: 4px; }
+  .msg .meta { font-size: 11.5px; color: var(--faint); margin-top: 6px; white-space: normal; }
+  .msg .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; white-space: normal; }
+  .msg .done-note { font-size: 13px; color: #6ee7b7; margin-top: 8px; white-space: normal; }
+  .thinking { color: var(--muted); font-style: italic; }
+  .composer { display: flex; gap: 10px; padding: 14px; align-items: flex-end; }
+  .composer textarea { flex: 1; resize: none; min-height: 46px; max-height: 160px; font: 15px/1.5 inherit; font-family: inherit; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .warn-cloud { font-size: 13px; color: #fcd34d; margin-top: 6px; }
+</style>
+
+<div class="page-head">
+  <div><h1>Ask Narada</h1>
+    <p class="sub">Ask about your money, reminders, calendar or email. Answers come from your statements, reminders and email summaries.</p></div>
+  <div>
+    <label for="model" class="muted small">Model</label><br>
+    <select id="model">
+      {% for m in models %}<option value="{{ m }}" {% if m == default %}selected{% endif %}>{{ m.split('/', 1)[1] }}{% if m.startswith('ollama') %} · on this Mac{% else %} · cloud{% endif %}</option>{% endfor %}
+    </select>
+    <div class="warn-cloud" id="cloud-warn" hidden>⚠️ Cloud model: your finance and email summaries are sent to the provider with each question.</div>
+  </div>
+</div>
+
+<div class="suggest" id="suggest">
+  {% for q in ["When are my credit card payments due and how much goes out?", "What's due in the next 2 weeks?",
+               "Which subscriptions went up in price?", "How much did I spend eating out last month?",
+               "Any important emails this week?", "What renews in the next 3 months?"] %}
+  <button class="btn small ghost" type="button">{{ q }}</button>
+  {% endfor %}
+</div>
+
+<div class="glass" style="padding:0">
+  <div class="chat" id="chat" aria-live="polite">
+    <div class="msg narada">Hi, I'm Narada. Ask me anything about your money, reminders, calendar or email. I'll suggest next steps you can click.</div>
+  </div>
+  <form class="composer" id="ask" style="border-top:1px solid var(--stroke)">
+    <textarea id="q" rows="1" placeholder="e.g. When is my MBNA payment due and will the Direct Debit cover it?" aria-label="Your question"></textarea>
+    <button class="btn primary" id="send">Ask</button>
+    <button class="btn ghost" type="button" id="clear" title="Start a new conversation">New chat</button>
+  </form>
+</div>
+
+<script>
+const chat = document.getElementById('chat'), q = document.getElementById('q'), model = document.getElementById('model');
+const KEY = 'narada-chat';
+let history = JSON.parse(sessionStorage.getItem(KEY) || '[]');  // this tab only: closes with it
+
+const bubble = (cls, text) => {
+  const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
+  chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d;
+};
+const showActions = (d, actions) => {
+  if (!actions || !actions.length) return;
+  const row = document.createElement('div'); row.className = 'acts';
+  for (const a of actions) {
+    if (a.type === 'open') { const l = document.createElement('a'); l.className = 'btn small'; l.href = a.url; l.textContent = a.label; row.appendChild(l); continue; }
+    const b = document.createElement('button'); b.className = 'btn small primary'; b.type = 'button'; b.textContent = a.label;
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const res = await (await fetch('/ask/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) })).json();
+        const n = document.createElement('div'); n.className = 'done-note'; n.textContent = res.msg; d.appendChild(n);
+        b.textContent = '✓ ' + a.label;
+      } catch (err) { b.disabled = false; alert("That didn't work: " + err); }
+    };
+    row.appendChild(b);
+  }
+  d.appendChild(row);
+};
+const narada = (res) => {
+  const d = bubble('narada', '');
+  const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  d.innerHTML = esc(res.answer || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');  // escaped first: only **bold** becomes HTML
+  const m = document.createElement('div'); m.className = 'meta'; m.textContent = (res.model || '').split('/').pop(); d.appendChild(m);
+  showActions(d, res.actions);
+};
+for (const h of history) h.role === 'user' ? bubble('you', h.content) : narada({ answer: h.content, model: h.model, actions: h.actions });
+
+const cloudWarn = () => document.getElementById('cloud-warn').hidden = model.value.startsWith('ollama');
+model.onchange = cloudWarn; cloudWarn();
+
+async function send(text) {
+  text = text.trim(); if (!text) return;
+  bubble('you', text); q.value = '';
+  const wait = bubble('narada thinking', 'Thinking… (a local model can take a minute)');
+  document.getElementById('send').disabled = true;
+  try {
+    const res = await (await fetch('/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: text, model: model.value, history: history.map(({ role, content }) => ({ role, content })) }) })).json();
+    wait.remove(); narada(res);
+    history.push({ role: 'user', content: text }, { role: 'assistant', content: res.answer, model: res.model, actions: res.actions });
+    sessionStorage.setItem(KEY, JSON.stringify(history.slice(-20)));
+  } catch (err) { wait.remove(); bubble('narada', "That didn't work: " + err); }
+  document.getElementById('send').disabled = false; q.focus();
+}
+document.getElementById('ask').onsubmit = e => { e.preventDefault(); send(q.value); };
+q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(q.value); } };
+document.querySelectorAll('#suggest button').forEach(b => b.onclick = () => send(b.textContent));
+const fromHome = new URLSearchParams(location.search).get('q');  // the Ask box on the Home page (`history` here is the chat)
+if (fromHome) { window.history.replaceState(null, '', '/ask'); send(fromHome); }
+document.getElementById('clear').onclick = () => { history = []; sessionStorage.removeItem(KEY); location.reload(); };
+</script>
+{% endblock %}

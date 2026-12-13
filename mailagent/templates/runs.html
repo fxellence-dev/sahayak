@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <div><p><a href="/">← Home</a></p><h1>Runs</h1><p class="sub">Every mail check, Narada question, digest and alert bundle, with its full log.</p></div>
+</div>
+<div class="panel glass">
+  <nav class="tabs" aria-label="Filter runs">
+    {% for k, label in [("", "All"), ("checks", "📬 Mail checks"), ("narada", "🪷 Narada"), ("digests", "🗞️ Digests"), ("alerts", "🔔 Alert bundles")] %}
+    <a class="tab" href="{{ url_with(kind=k, page=None) }}" {% if kind == k %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <a class="tab t-urgent" href="{{ url_with(status=None if status == 'error' else 'error', page=None) }}" {% if status == 'error' %}aria-current="page"{% endif %}>Errors only</a>
+  </nav>
+  <p class="muted small">{{ total }} run{{ '' if total == 1 else 's' }}</p>
+  {% include "_runs.html" %}
+  {% include "_pager.html" %}
+</div>
+{% endblock %}
